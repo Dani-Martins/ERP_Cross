@@ -137,46 +137,71 @@ export default function CondicaoPagamentoCreateModal({ onCreated, onClose, zBase
                 <input id="id" type="text" readOnly value={nextId} />
               </div>
 
-              <div className="form-group">
-                <label>Condição de Pagamento *</label>
-                <input
-                  type="text"
-                  placeholder="Ex: À VISTA, 30/60 DIAS..."
-                  value={nomeBase}
-                  onChange={e => {
-                    const v = e.target.value.toUpperCase();
-                    setNomeBase(v);
-                    const derivado = selectedForma ? `${v} (${selectedForma.nomeFormaPagamento.toUpperCase()})` : v;
-                    setForm(prev => ({ ...prev, nomeCondicao: derivado }));
-                  }}
-                  autoFocus
-                />
-                {nomeCompleto && (
-                  <small style={{ color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-                    Nome completo: <strong>{nomeCompleto}</strong>
-                  </small>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label>Forma de Pagamento *</label>
-                <div className="lookup-field">
-                  <input type="text" readOnly className="lookup-input"
-                    value={selectedForma?.nomeFormaPagamento ?? ''}
-                    placeholder="Selecione a forma de pagamento..." />
-                  <button type="button" className="btn-lookup"
-                    onClick={() => setShowFormaLookup(true)}>
-                    <Search size={15} />
-                  </button>
+              <div className="form-row condicao-identificacao-row">
+                <div className="form-group condicao-nome-field">
+                  <label>Condição de Pagamento *</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: À VISTA, 30/60 DIAS..."
+                    value={nomeBase}
+                    onChange={e => {
+                      const v = e.target.value.toUpperCase();
+                      setNomeBase(v);
+                      const derivado = selectedForma ? `${v} (${selectedForma.nomeFormaPagamento.toUpperCase()})` : v;
+                      setForm(prev => ({ ...prev, nomeCondicao: derivado }));
+                    }}
+                    autoFocus
+                  />
+                  {nomeCompleto && (
+                    <small style={{ color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
+                      Nome completo: <strong>{nomeCompleto}</strong>
+                    </small>
+                  )}
                 </div>
-                {selectedForma && (
-                  <small style={{ color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-                    {selectedForma.aceitaParcela ? '✓ Aceita parcelamento' : '— Pagamento à vista (sem parcelas)'}
-                  </small>
-                )}
-              </div>
 
-              <div className="form-row">
+                <div className="form-group lookup-code-group">
+                  <label htmlFor="condicao-create-forma-id">Cód.</label>
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    <input
+                      id="condicao-create-forma-id"
+                      type="text"
+                      value={selectedForma?.id ?? ''}
+                      placeholder="ID"
+                      readOnly
+                      className="lookup-input"
+                      style={{ width: '100%', textAlign: 'center' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-lookup"
+                      onClick={() => setShowFormaLookup(true)}
+                      title="Pesquisar forma de pagamento"
+                      style={{ padding: '4px 8px' }}
+                    >
+                      <Search size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-group condicao-forma-field">
+                  <label htmlFor="condicao-create-forma-nome">Forma de Pagamento *</label>
+                  <input
+                    id="condicao-create-forma-nome"
+                    type="text"
+                    readOnly
+                    className="lookup-input"
+                    value={selectedForma?.nomeFormaPagamento ?? ''}
+                    placeholder="Selecione a forma de pagamento..."
+                  />
+                </div>
+              </div>
+              {selectedForma && (
+                <small style={{ color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
+                  {selectedForma.aceitaParcela ? '✓ Aceita parcelamento' : '— Pagamento à vista (sem parcelas)'}
+                </small>
+              )}
+
+              <div className="form-row condicao-taxas-row">
                 <div className="form-group">
                   <label>Juros por atraso (%/mês)</label>
                   <input type="number" min={0} step={0.01} placeholder="0,00"

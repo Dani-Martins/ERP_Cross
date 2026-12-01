@@ -61,6 +61,12 @@ public class PaisRepository
         return rows > 0;
     }
 
+    public async Task<bool> PossuiVinculosAtivosAsync(int id)
+    {
+        const string sql = "SELECT EXISTS(SELECT 1 FROM Estados WHERE IdPais = @Id AND Ativo = 1)";
+        return await _connection.ExecuteScalarAsync<bool>(sql, new { Id = id });
+    }
+
     public async Task<bool> DeleteAsync(int id)
     {
         const string sql = "UPDATE Paises SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id";

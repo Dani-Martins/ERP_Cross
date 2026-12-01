@@ -4,14 +4,9 @@ import { Package, Pencil } from 'lucide-react';
 
 import { ProdutoService } from '../services/produtoService';
 import type { ProdutoView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 
 import './PaisesPage.css';
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value.replace(' ', 'T'));
-  return isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR');
-}
 
 export default function ProdutoViewPage({ produtoId, onClose, onEdit }: { produtoId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
   const routeParams = useParams<{ id: string }>();

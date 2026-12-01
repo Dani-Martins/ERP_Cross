@@ -1,6 +1,88 @@
 @ERP_Cross.API_HostAddress = http://localhost:5015
 
+# Cadastro de planos: a tabela deve ser criada manualmente no banco antes de usar.
+# Use apenas IDs e dados de teste para alterar ou inativar.
+@planoId = 0
+@matriculaId = 0
+
+### Listar planos
+GET {{ERP_Cross.API_HostAddress}}/api/Plano
+
+### Consultar o proximo codigo previsto de plano
+GET {{ERP_Cross.API_HostAddress}}/api/Plano/proximo-id
+
+### Consultar plano
+GET {{ERP_Cross.API_HostAddress}}/api/Plano/{{planoId}}
+
+### Criar plano de teste
+POST {{ERP_Cross.API_HostAddress}}/api/Plano
+Content-Type: application/json
+
+{
+  "nomePlano": "CROSSFIT MENSAL",
+  "duracaoMeses": 1,
+  "valor": 150.00,
+  "ativo": true
+}
+
+### Alterar plano de teste
+PUT {{ERP_Cross.API_HostAddress}}/api/Plano/{{planoId}}
+Content-Type: application/json
+
+{
+  "nomePlano": "CROSSFIT MENSAL",
+  "duracaoMeses": 1,
+  "valor": 160.00,
+  "ativo": true
+}
+
+### Inativar plano de teste
+DELETE {{ERP_Cross.API_HostAddress}}/api/Plano/{{planoId}}
+
+### Listar matriculas geradas por notas de venda
+GET {{ERP_Cross.API_HostAddress}}/api/Matricula
+
+### Consultar matricula de teste
+GET {{ERP_Cross.API_HostAddress}}/api/Matricula/{{matriculaId}}
+
+# Para vender um plano, inclua planoId e valorPlano na criacao da nota de venda.
+# A matricula e criada automaticamente e nao movimenta estoque.
+
+###
 GET {{ERP_Cross.API_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# Exclusao logica: dependentes ativos impedem a exclusao (409).
+# Sem dependentes ativos: 204. ID inexistente: 404.
+# Use IDs de cadastros de teste. Exclua na ordem cidade -> estado -> pais.
+@paisId = 0
+@estadoId = 0
+@cidadeId = 0
+
+### Pais com estados ativos deve retornar 409
+DELETE {{ERP_Cross.API_HostAddress}}/api/Pais/{{paisId}}
+
+### Estado com cidades ativas deve retornar 409
+DELETE {{ERP_Cross.API_HostAddress}}/api/Estado/{{estadoId}}
+
+### Cidade com pessoas/transportadoras ativas deve retornar 409
+DELETE {{ERP_Cross.API_HostAddress}}/api/Cidade/{{cidadeId}}
+
+@clienteId = 0
+@fornecedorId = 0
+@cargoId = 0
+@funcionarioId = 0
+
+### Cliente com vendas ou contas a receber ativas deve retornar 409
+DELETE {{ERP_Cross.API_HostAddress}}/api/Cliente/{{clienteId}}
+
+### Fornecedor com compras ou contas a pagar ativas deve retornar 409
+DELETE {{ERP_Cross.API_HostAddress}}/api/Fornecedor/{{fornecedorId}}
+
+### Cargo com funcionarios ativos deve retornar 409
+DELETE {{ERP_Cross.API_HostAddress}}/api/Cargo/{{cargoId}}
+
+### Funcionario nao tem dependentes no modelo atual: 204 (ou 404 se inexistente)
+DELETE {{ERP_Cross.API_HostAddress}}/api/Funcionario/{{funcionarioId}}

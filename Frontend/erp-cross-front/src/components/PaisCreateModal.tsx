@@ -54,7 +54,7 @@ export default function PaisCreateModal({ onCreated, onClose, zBase = 1100 }: Pr
       style={{ zIndex: zBase }}
       onClick={onClose}
     >
-      <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
+      <div className="modal modal-pais modal-localizacao-create" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Novo País</h2>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>
@@ -65,7 +65,7 @@ export default function PaisCreateModal({ onCreated, onClose, zBase = 1100 }: Pr
               <label>Código</label>
               <input type="text" readOnly value={nextId} />
             </div>
-            <div className="form-group">
+            <div className="form-group country-field">
               <label>País *</label>
               <input
                 type="text"
@@ -75,8 +75,8 @@ export default function PaisCreateModal({ onCreated, onClose, zBase = 1100 }: Pr
                 autoFocus
               />
             </div>
-            <div className="form-row">
-              <div className="form-group">
+            <div className="form-row pais-codes-row">
+              <div className="form-group sigla-field">
                 <label>Sigla *</label>
                 <input
                   type="text"
@@ -86,7 +86,7 @@ export default function PaisCreateModal({ onCreated, onClose, zBase = 1100 }: Pr
                   onChange={e => setForm({ ...form, sigla: e.target.value.toUpperCase() })}
                 />
               </div>
-              <div className="form-group">
+              <div className="form-group ddi-field">
                 <label>DDI *</label>
                 <input
                   type="text"

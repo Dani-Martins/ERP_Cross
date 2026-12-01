@@ -112,7 +112,7 @@ export default function Dashboard() {
         <h3 className="section-title">Acesso Rápido</h3>
         <div className="quick-access">
           {[
-            { label: 'Nova Matrícula', to: '/matriculas' },
+            { label: 'Matrículas', to: '/matriculas' },
             { label: 'Novo Cliente', to: '/clientes' },
             { label: 'Nova Nota de Venda', to: '/notas-venda' },
             { label: 'Nova Nota de Compra', to: '/notas-compra' },

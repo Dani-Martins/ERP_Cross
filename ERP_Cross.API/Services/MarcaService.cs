@@ -34,6 +34,9 @@ public class MarcaService
         var marca = await _repository.GetByIdAsync(id);
         if (marca == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         marca.NomeMarca = dto.NomeMarca;
         marca.Descricao = dto.Descricao;
         marca.Ativo = dto.Ativo;
@@ -41,6 +44,16 @@ public class MarcaService
         return await _repository.UpdateAsync(marca);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta marca: existem produtos ativos vinculados. Exclua ou desvincule esses produtos primeiro.");
+    }
 }
 

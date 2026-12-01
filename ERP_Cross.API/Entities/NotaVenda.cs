@@ -9,7 +9,6 @@ public class NotaVenda
     public string Serie { get; set; } = string.Empty;
     public int ClienteId { get; set; }
     public DateTime DataEmissao { get; set; }
-    public DateTime? DataChegada { get; set; }
     public int? TransportadoraId { get; set; }
     public string? PlacaVeiculo { get; set; }
     public string TipoFrete { get; set; } = "CIF";
@@ -28,5 +27,9 @@ public class NotaVenda
     public string? NomeCliente { get; set; }
     public string? NomeCondicaoPagamento { get; set; }
     public string? NomeTransportadora { get; set; }
+    public int? PlanoId { get; set; }
+    public string? NomePlano { get; set; }
+    public decimal? ValorPlano { get; set; }
+    public int? DuracaoPlanoMeses { get; set; }
 }
 

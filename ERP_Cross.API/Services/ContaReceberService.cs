@@ -29,6 +29,8 @@ public class ContaReceberService
 
     public async Task<IEnumerable<ContaReceber>> GetAllAsync() => await _repository.GetAllAsync();
     public async Task<ContaReceber?> GetByIdAsync(long id) => await _repository.GetByIdAsync(id);
+    public async Task<IEnumerable<ContaReceber>> GetByNotaAsync(string numeroNota, string modelo, string serie, int clienteId, System.Data.IDbTransaction transaction)
+        => await _repository.GetByNotaAsync(numeroNota, modelo, serie, clienteId, transaction);
     public async Task<long> GetProximoNumeroNotaAsync() => await _repository.GetProximoNumeroNotaAsync();
 
     public async Task<ContaReceber> CreateAsync(CreateContaReceberDto dto)

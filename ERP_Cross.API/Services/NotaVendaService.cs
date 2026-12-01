@@ -14,13 +14,17 @@ public class NotaVendaService
     private readonly ProdutoRepository _produtoRepository;
     private readonly IDbConnection _db;
     private readonly NotaVendaProdutoService _itensService;
+    private readonly PlanoRepository _planos;
+    private readonly MatriculaRepository _matriculas;
     public NotaVendaService(
         NotaVendaRepository repository,
         ContaReceberService contasReceber,
         NotaVendaProdutoRepository produtosNota,
         ProdutoRepository produtoRepository,
         IDbConnection db,
-        NotaVendaProdutoService itensService)
+        NotaVendaProdutoService itensService,
+        PlanoRepository planos,
+        MatriculaRepository matriculas)
     {
         _repository = repository;
         _contasReceber = contasReceber;
@@ -28,6 +32,8 @@ public class NotaVendaService
         _produtoRepository = produtoRepository;
         _db = db;
         _itensService = itensService;
+        _planos = planos;
+        _matriculas = matriculas;
     }
 
     public async Task<IEnumerable<NotaVenda>> GetAllAsync() => await _repository.GetAllAsync();
@@ -37,8 +43,8 @@ public class NotaVendaService
 
     public async Task<NotaVenda?> CreateAsync(CreateNotaVendaDto dto)
     {
-        if (dto.Itens == null || dto.Itens.Count == 0)
-            throw new ArgumentException("Adicione ao menos um produto antes de salvar a nota de venda.");
+        if ((dto.Itens == null || dto.Itens.Count == 0) && !dto.PlanoId.HasValue)
+            throw new ArgumentException("Adicione ao menos um produto ou um plano antes de salvar a nota de venda.");
 
         var existing = await _repository.GetByKeyAsync(dto.NumeroNota, dto.Modelo, dto.Serie, dto.ClienteId);
         if (existing != null)
@@ -60,8 +66,35 @@ public class NotaVendaService
         try
         {
             using var transaction = _db.BeginTransaction();
+            Matricula? matricula = null;
+            if (dto.PlanoId.HasValue)
+            {
+                if (!n.Ativo || string.Equals(n.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Não é possível vender um plano em uma nota inativa ou cancelada.");
+                var plano = await _planos.GetByIdAsync(dto.PlanoId.Value, transaction);
+                if (plano == null || !plano.Ativo)
+                    throw new ArgumentException("O plano selecionado não existe ou está inativo.");
+                if (dto.ValorPlano != plano.Valor)
+                    throw new ArgumentException("O valor do plano foi alterado. Selecione o plano novamente.");
+                matricula = new Matricula
+                {
+                    PlanoId = plano.Id, NomePlano = plano.NomePlano, DuracaoMeses = plano.DuracaoMeses,
+                    Valor = plano.Valor, DataInicio = n.DataEmissao.Date,
+                    DataFim = Matricula.CalcularDataFim(n.DataEmissao, plano.DuracaoMeses)
+                };
+                n.PlanoId = plano.Id;
+                n.NomePlano = plano.NomePlano;
+                n.ValorPlano = plano.Valor;
+                n.DuracaoPlanoMeses = plano.DuracaoMeses;
+                n.TotalPagar += plano.Valor;
+            }
             if (!await _repository.InsertAsync(n, transaction))
                 throw new InvalidOperationException("Não foi possível salvar a nota de venda.");
+            if (matricula != null)
+            {
+                matricula.NotaVendaId = n.Id;
+                await _matriculas.InsertAsync(matricula, transaction);
+            }
             if (dto.Itens != null)
                 await SalvarItensAsync(n, dto.Itens, transaction);
             await _contasReceber.SincronizarDaNotaAsync(n, transaction);
@@ -84,9 +117,19 @@ public class NotaVendaService
             using var transaction = _db.BeginTransaction();
             n = await _repository.GetByKeyAsync(numeroNota, modelo, serie, clienteId, transaction: transaction);
             if (n == null) return false;
+            if (n.PlanoId.HasValue && n.DataEmissao.Date != dto.DataEmissao.Date)
+                throw new ArgumentException("Não é possível alterar a data de emissão de uma nota com matrícula.");
+            if (dto.PlanoId.HasValue && dto.PlanoId != n.PlanoId)
+                throw new ArgumentException("Não é possível alterar o plano de uma nota já salva.");
 
             var movimentavaEstoque = n.Ativo && !string.Equals(n.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase);
             var movimentaraEstoque = dto.Ativo && !string.Equals(dto.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase);
+            if (!movimentavaEstoque && movimentaraEstoque && n.PlanoId.HasValue)
+            {
+                var plano = await _planos.GetByIdAsync(n.PlanoId.Value, transaction);
+                if (plano == null || !plano.Ativo)
+                    throw new ArgumentException("Não é possível reativar a nota porque o plano está inativo.");
+            }
             if (movimentavaEstoque != movimentaraEstoque)
             {
                 var itens = await _produtosNota.GetByNotaVendaAsync(numeroNota, modelo, serie, clienteId, transaction);
@@ -101,7 +144,7 @@ public class NotaVendaService
             n.DataEmissao = dto.DataEmissao; n.TransportadoraId = dto.TransportadoraId;
             n.PlacaVeiculo = dto.PlacaVeiculo; n.TipoFrete = dto.TipoFrete; n.ValorFrete = dto.ValorFrete;
             n.Desconto = dto.Desconto; n.TotalProdutos = dto.TotalProdutos;
-            n.TotalPagar = dto.TotalProdutos + dto.ValorFrete - dto.Desconto;
+            n.TotalPagar = dto.TotalProdutos + (n.ValorPlano ?? 0) + dto.ValorFrete - dto.Desconto;
             n.CondicaoPagamentoId = dto.CondicaoPagamentoId; n.Observacao = dto.Observacao; n.Status = dto.Status;
             n.Ativo = dto.Ativo;
             if (!await _repository.UpdateAsync(n, transaction))
@@ -122,8 +165,8 @@ public class NotaVendaService
     {
         if (!nota.Ativo || string.Equals(nota.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Não é possível alterar itens de uma nota de venda inativa ou cancelada.");
-        if (itens.Count == 0)
-            throw new ArgumentException("A nota de venda deve conter ao menos um produto.");
+        if (itens.Count == 0 && !nota.PlanoId.HasValue)
+            throw new ArgumentException("A nota de venda deve conter ao menos um produto ou um plano.");
         if (itens.Any(i => i.Quantidade <= 0 || !i.Ativo) || itens.Select(i => i.ProdutoId).Distinct().Count() != itens.Count)
             throw new ArgumentException("Informe itens ativos com quantidade positiva e sem produtos repetidos.");
 
@@ -166,7 +209,9 @@ public class NotaVendaService
             if (!nota.Ativo) return "A nota de venda está inativa.";
             if (string.Equals(nota.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase))
                 return "A nota de venda já está cancelada.";
-            if (!await _contasReceber.CancelarDaNotaAsync(numeroNota, modelo, serie, clienteId, transaction))
+            var contas = await _contasReceber.GetByNotaAsync(numeroNota, modelo, serie, clienteId, transaction);
+            if (!(nota.PlanoId.HasValue && nota.TotalPagar == 0 && !contas.Any())
+                && !await _contasReceber.CancelarDaNotaAsync(numeroNota, modelo, serie, clienteId, transaction))
                 return "Não é possível cancelar a conta: ela não está aberta, já foi cancelada ou possui parcela paga.";
 
             var itens = await _produtosNota.GetByNotaVendaAsync(numeroNota, modelo, serie, clienteId, transaction);

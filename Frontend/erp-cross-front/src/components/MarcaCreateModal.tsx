@@ -49,7 +49,7 @@ export default function MarcaCreateModal({ onCreated, onClose, zBase = 1100 }: P
 
   return (
     <div className="modal-overlay" style={{ zIndex: zBase }} onClick={onClose}>
-      <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
+      <div className="modal modal-sm modal-classificacao-create" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Nova Marca</h2>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>
@@ -71,7 +71,7 @@ export default function MarcaCreateModal({ onCreated, onClose, zBase = 1100 }: P
                 }}
               />
             </div>
-            <div className="form-group">
+            <div className="form-group marca-nome-field">
               <label htmlFor="nomeMarca">Marca *</label>
               <input
                 id="nomeMarca"

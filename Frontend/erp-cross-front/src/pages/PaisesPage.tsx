@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, X, Globe, Eye } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { PaisService } from '../services/paisService';
 import type { PaisView } from '../types/entities';
 import PaisFormPage from './PaisFormPage';
@@ -19,6 +20,7 @@ export default function PaisesPage() {
   // Estado de ação: qual ID está sendo acionado
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -43,6 +45,7 @@ export default function PaisesPage() {
 
   const filtered = paises.filter((p) => {
     const matchSearch =
+      p.id.toString().includes(search) ||
       p.nomePais.toLowerCase().includes(search.toLowerCase()) ||
       p.sigla.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
@@ -54,12 +57,15 @@ export default function PaisesPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await PaisService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o país. Tente novamente.'
+        : 'Não foi possível excluir o país. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -91,7 +97,7 @@ export default function PaisesPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome ou sigla..."
+              placeholder="Buscar por ID, nome ou sigla..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -157,7 +163,7 @@ export default function PaisesPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(p.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(p.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -201,6 +207,7 @@ export default function PaisesPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este país? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

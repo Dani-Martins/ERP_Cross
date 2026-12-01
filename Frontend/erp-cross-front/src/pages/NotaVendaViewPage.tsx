@@ -131,6 +131,15 @@ export default function NotaVendaViewPage({ notaKey, onClose }: { notaKey?: Nota
             </div>
           </div>
 
+          {nota.planoId && <div className="form-section">
+            <h2 className="form-section-title">Plano</h2>
+            <div className="view-group"><span className="view-label">Plano vendido</span><span className="view-value">{nota.planoId} - {nota.nomePlano}</span></div>
+            <div className="form-row plano-fields-row">
+              <div className="view-group"><span className="view-label">Duração</span><span className="view-value">{nota.duracaoPlanoMeses} {nota.duracaoPlanoMeses === 1 ? 'mês' : 'meses'}</span></div>
+              <div className="view-group"><span className="view-label">Valor</span><span className="view-value">{nota.valorPlano?.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></div>
+            </div>
+          </div>}
+
           {/* Produtos da Nota */}
           <div className="form-section">
             <h2 className="form-section-title">Produtos</h2>

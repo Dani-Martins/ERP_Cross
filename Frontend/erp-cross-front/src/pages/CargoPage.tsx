@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, X, Briefcase, Eye } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { CargoService } from '../services/cargoService';
 import type { CargoView } from '../types/entities';
 import CargoFormPage from './CargoFormPage';
@@ -18,6 +19,7 @@ export default function CargoPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function CargoPage() {
 
   const filtered = cargos.filter((c) => {
     const matchSearch =
+      c.id.toString().includes(search) ||
       c.nomeCargo.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'todos' ||
@@ -52,12 +55,15 @@ export default function CargoPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await CargoService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o cargo. Tente novamente.'
+        : 'Não foi possível excluir o cargo. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -87,7 +93,7 @@ export default function CargoPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -157,7 +163,7 @@ export default function CargoPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(cargo.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(cargo.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -200,6 +206,7 @@ export default function CargoPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este cargo? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

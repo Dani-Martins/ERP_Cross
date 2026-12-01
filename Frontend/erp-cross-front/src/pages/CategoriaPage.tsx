@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Shapes } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { CategoriaService } from '../services/categoriaService';
 import type { CategoriaView } from '../types/entities';
 import CategoriaFormPage from './CategoriaFormPage';
@@ -18,6 +19,7 @@ export default function CategoriaPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function CategoriaPage() {
 
   const filtered = categorias.filter((c) => {
     const matchSearch =
+      c.id.toString().includes(search) ||
       c.nomeCategoria.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'todos' ||
@@ -52,12 +55,15 @@ export default function CategoriaPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await CategoriaService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a categoria. Tente novamente.'
+        : 'Não foi possível excluir a categoria. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -88,7 +94,7 @@ export default function CategoriaPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -149,7 +155,7 @@ export default function CategoriaPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(categoria.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(categoria.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -192,6 +198,7 @@ export default function CategoriaPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta categoria? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

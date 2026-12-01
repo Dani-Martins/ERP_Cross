@@ -65,6 +65,15 @@ public class ClienteRepository
         return await _connection.ExecuteAsync(sql, c) > 0;
     }
 
+    public async Task<bool> PossuiVinculosAtivosAsync(int id)
+    {
+        const string sql = @"
+            SELECT EXISTS(SELECT 1 FROM NotaVenda WHERE ClienteId = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM NotaVendaProduto WHERE ClienteId = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM ContaReceber WHERE ClienteId = @Id AND Ativo = 1)";
+        return await _connection.ExecuteScalarAsync<bool>(sql, new { Id = id });
+    }
+
     public async Task<bool> DeleteAsync(int id)
         => await _connection.ExecuteAsync("UPDATE Clientes SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id", new { Id = id }) > 0;
 

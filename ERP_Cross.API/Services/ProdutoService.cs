@@ -36,6 +36,9 @@ public class ProdutoService
         var p = await _repository.GetByIdAsync(id);
         if (p == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         if (!string.IsNullOrWhiteSpace(dto.CodigoBarras) && await _repository.CodigoBarrasExistsAsync(dto.CodigoBarras, excludeId: id))
             throw new ArgumentException($"Já existe outro produto cadastrado com o código de barras '{dto.CodigoBarras}'.");
 
@@ -48,6 +51,16 @@ public class ProdutoService
         return await _repository.UpdateAsync(p);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar este produto: existem itens ativos de compra ou venda vinculados.");
+    }
 }
 

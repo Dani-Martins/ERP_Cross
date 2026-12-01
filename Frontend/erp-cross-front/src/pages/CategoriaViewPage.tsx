@@ -3,13 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Shapes, Pencil } from 'lucide-react';
 import { CategoriaService } from '../services/categoriaService';
 import type { CategoriaView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 import './PaisesPage.css';
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
-}
 
 export default function CategoriaViewPage({ categoriaId, onClose, onEdit }: { categoriaId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
   const routeParams = useParams<{ id: string }>();
@@ -71,7 +66,7 @@ export default function CategoriaViewPage({ categoriaId, onClose, onEdit }: { ca
             </div>
 
             <div className="form-row view-dates">
-              o<div className="view-group">
+              <div className="view-group">
                 <span className="view-label">Criado em</span>
                 <span className="view-value view-muted">{formatDate(categoria.dataCriacao)}</span>
               </div>

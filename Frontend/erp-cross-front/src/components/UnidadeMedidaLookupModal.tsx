@@ -38,7 +38,7 @@ export default function UnidadeMedidaLookupModal({ onSelect, onClose, zBase = 10
   return (
     <>
       <div className="modal-overlay" style={{ zIndex: zBase }} onClick={onClose}>
-      <div className="modal modal-lookup" onClick={e => e.stopPropagation()}>
+      <div className="modal modal-lookup modal-classificacao-lookup" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Selecionar Unidade de Medida</h2>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>

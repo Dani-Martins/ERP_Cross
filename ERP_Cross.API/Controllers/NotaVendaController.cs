@@ -31,7 +31,7 @@ public class NotaVendaController(NotaVendaService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<NotaVendaView>> Create(CreateNotaVendaDto dto)
     {
-        var erroData = ValidarDatas(dto.DataEmissao, dto.DataChegada);
+        var erroData = ValidarDataEmissao(dto.DataEmissao);
         if (erroData != null) return BadRequest(erroData);
 
         try
@@ -48,7 +48,7 @@ public class NotaVendaController(NotaVendaService service) : ControllerBase
     [HttpPut("{numeroNota}/{modelo}/{serie}/{clienteId:int}")]
     public async Task<IActionResult> Update(string numeroNota, string modelo, string serie, int clienteId, UpdateNotaVendaDto dto)
     {
-        var erroData = ValidarDatas(dto.DataEmissao, dto.DataChegada);
+        var erroData = ValidarDataEmissao(dto.DataEmissao);
         if (erroData != null) return BadRequest(erroData);
         return await _service.UpdateAsync(numeroNota, modelo, serie, clienteId, dto) ? NoContent() : NotFound();
     }
@@ -71,14 +71,10 @@ public class NotaVendaController(NotaVendaService service) : ControllerBase
         return Ok(proximoNumero);
     }
 
-    private static ApiErrorResponse? ValidarDatas(DateTime emissao, DateTime? chegada)
+    private static ApiErrorResponse? ValidarDataEmissao(DateTime emissao)
     {
         if (emissao.Date > DateTime.Today)
             return new ApiErrorResponse("DATA_EMISSAO_FUTURA", "A data de emissão não pode ser posterior à data atual.");
-        if (chegada.HasValue && chegada.Value.Date < emissao.Date)
-            return new ApiErrorResponse("DATA_CHEGADA_ANTERIOR", "A data de chegada não pode ser anterior à data de emissão.");
-        if (chegada?.Date > DateTime.Today)
-            return new ApiErrorResponse("DATA_CHEGADA_FUTURA", "A data de chegada não pode ser posterior à data atual.");
         return null;
     }
 }

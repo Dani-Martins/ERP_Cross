@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
+import { isAxiosError } from 'axios';
 import type { AxiosError } from 'axios';
 import { FileDown, Search, Trash2 } from 'lucide-react';
 import { NotaVendaService, NotaVendaItemService } from '../services/notaVendaService';
@@ -15,6 +16,7 @@ import ProdutoLookupModal from '../components/ProdutoLookupModal';
 import CurrencyInput from '../components/CurrencyInput';
 import { calcularLinhaProduto } from '../utils/calculoProduto';
 import VeiculoLookupModal from '../components/VeiculoLookupModal';
+import PlanoLookupModal from '../components/PlanoLookupModal';
 import './PaisesPage.css';
 
 function toInputDate(value: string | null |undefined): string {
@@ -58,6 +60,13 @@ interface ProdutoFormulario {
   quantidadeOriginal?: number;
 }
 
+interface PlanoSelecionado {
+  id: number;
+  nomePlano: string;
+  duracaoMeses: number;
+  valor: number;
+}
+
 type ConsultaEstoque =
   | { status: 'carregando' }
   | { status: 'erro' }
@@ -71,7 +80,6 @@ const EMPTY: NotaVendaCreate = {
   serie: '',
 
   dataEmissao: today(),
-  dataChegada: '',
 
   tipoFrete: 'CIF',
 
@@ -107,6 +115,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
 
   const [form, setForm] = useState<NotaVendaCreate>(EMPTY);
   const [produtos, setProdutos] = useState<ProdutoFormulario[]>([]);
+  const [plano, setPlano] = useState<PlanoSelecionado | null>(null);
   const [estoques, setEstoques] = useState<Record<number, ConsultaEstoque>>({});
   const [quantidadesOriginais, setQuantidadesOriginais] = useState<Record<number, number>>({});
   const [nomeCliente, setNomeCliente] = useState('');
@@ -123,6 +132,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
   const [showTransportadoraModal, setShowTransportadoraModal] = useState(false);
   const [showProdutoModal, setShowProdutoModal] = useState(false);
   const [showVeiculoModal, setShowVeiculoModal] = useState(false);
+  const [showPlanoModal, setShowPlanoModal] = useState(false);
   const [notaValidada, setNotaValidada] = useState(false);
   const [parcelas, setParcelas] = useState<ParcelaNotaCompra[]>([]);
   const [unidades, setUnidades] = useState<UnidadeMedidaView[]>([]);
@@ -182,7 +192,6 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
           modelo: n.modelo,
           serie: n.serie,
           dataEmissao: toInputDate(n.dataEmissao),
-          dataChegada: toInputDate(n.dataChegada),
           tipoFrete: 'CIF',
           valorFrete: 0,
           valorSeguro: 0,
@@ -199,6 +208,8 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
         setNomeCliente(n.nomeCliente ?? '');
         setNomeTransportadora(n.nomeTransportadora ?? '');
         setNomeCondicao(n.nomeCondicaoPagamento ?? '');
+        if (n.planoId && n.nomePlano !== undefined && n.valorPlano !== undefined && n.duracaoPlanoMeses !== undefined)
+          setPlano({ id: n.planoId, nomePlano: n.nomePlano, valor: n.valorPlano, duracaoMeses: n.duracaoPlanoMeses });
         setNotaValidada(true); // Auto-validate when editing
         
         // Carregar produtos
@@ -240,7 +251,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
       0,
     );
 
-    const totalPag = calculatedTotalProd;
+    const totalPag = calculatedTotalProd + (plano?.valor ?? 0);
 
     if (totalPag <= 0) {
       setParcelas([]);
@@ -283,7 +294,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
       .catch(() => setParcelas([]));
 
     return () => { cancelado = true; };
-  }, [form.condicaoPagamentoId, form.dataEmissao, produtos]);
+  }, [form.condicaoPagamentoId, form.dataEmissao, produtos, plano]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -318,16 +329,6 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
       return;
     }
 
-    if (form.dataChegada && form.dataChegada < form.dataEmissao) {
-      setError('A data de chegada não pode ser anterior à data de emissão.');
-      return;
-    }
-
-    if (form.dataChegada && form.dataChegada > maxDataPermitida) {
-      setError('A data de chegada não pode ser posterior à data atual.');
-      return;
-    }
-
     if (!form.condicaoPagamentoId) {
       setError('Condição de pagamento é obrigatória.');
       return;
@@ -342,7 +343,10 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
           return;
         }
       } catch (err) {
-        // Se retorna erro 404, é ok - não existe nota duplicada
+        if (!isAxiosError(err) || err.response?.status !== 404) {
+          setError('Não foi possível verificar se a nota já existe. Tente novamente.');
+          return;
+        }
       }
     }
 
@@ -356,8 +360,8 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
       return;
     }
 
-    if (produtos.length === 0) {
-      setError('Adicione ao menos um produto antes de salvar a nota de venda.');
+    if (produtos.length === 0 && !plano) {
+      setError('Adicione ao menos um produto ou um plano antes de salvar a nota de venda.');
       return;
     }
 
@@ -367,9 +371,10 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
       const formToSave = { 
         ...form, 
         totalProdutos: calculatedTotalProdutos,
-        // Enviar datas como string YYYY-MM-DD (sem hora)
+        planoId: plano?.id,
+        valorPlano: plano?.valor,
+        // Enviar a data como string YYYY-MM-DD (sem hora)
         dataEmissao: form.dataEmissao || new Date().toISOString().split('T')[0],
-        dataChegada: form.dataChegada || undefined,
       };
 
       const chave = {
@@ -453,7 +458,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
     (sum, p) => sum + calcularLinhaProduto(p.quantidade, p.precoUnit, p.descontoEntrada).total,
     0,
   );
-  const totalPagar = calculatedTotalProdutos;
+  const totalPagar = calculatedTotalProdutos + (plano?.valor ?? 0);
 
   const canFillForm = form.numeroNota.trim() !== '' && 
                       form.modelo.trim() !== '' && 
@@ -489,7 +494,10 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
         return;
       }
     } catch (err) {
-      // Se retorna erro 404, é ok - não existe nota duplicada
+      if (!isAxiosError(err) || err.response?.status !== 404) {
+        setError('Não foi possível verificar se a nota já existe. Tente novamente.');
+        return;
+      }
     }
 
     setError('');
@@ -646,7 +654,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
                     value={form.dataEmissao}
                     max={maxDataPermitida}
                     aria-invalid={form.dataEmissao > maxDataPermitida}
-                    disabled={!notaValidada}
+                    disabled={!notaValidada || (isEdit && !!plano)}
                     onChange={e =>
                       setForm({
                         ...form,
@@ -657,24 +665,6 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
                   {form.dataEmissao > maxDataPermitida && (
                     <div className="form-error">A data de emissão não pode ser posterior à data atual.</div>
                   )}
-                </div>
-
-                <div className="form-group nota-data-field">
-                  <label>Data de Chegada</label>
-                  <input
-                    type="date"
-                    value={form.dataChegada ?? ''}
-                    min={form.dataEmissao || undefined}
-                    max={maxDataPermitida}
-                    aria-invalid={Boolean(form.dataChegada && (form.dataChegada < form.dataEmissao || form.dataChegada > maxDataPermitida))}
-                    disabled={!notaValidada}
-                    onChange={e => setForm({ ...form, dataChegada: e.target.value })}
-                  />
-                  {form.dataChegada && form.dataChegada < form.dataEmissao ? (
-                    <div className="form-error">A chegada deve ser igual ou posterior à emissão.</div>
-                  ) : form.dataChegada && form.dataChegada > maxDataPermitida ? (
-                    <div className="form-error">A data de chegada não pode ser posterior à data atual.</div>
-                  ) : null}
                 </div>
 
               </div>
@@ -762,6 +752,25 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div className="form-section">
+              <div className="nota-produtos-section-header">
+                <h2 className="form-section-title">Plano</h2>
+                {!isEdit && <button type="button" className="btn-primary nota-produtos-add-button" disabled={!notaValidada} onClick={() => setShowPlanoModal(true)}>
+                  {plano ? 'Trocar Plano' : '+ Adicionar Plano'}
+                </button>}
+              </div>
+              {plano ? (
+                <div className="lookup-table-wrap"><table className="data-table">
+                  <thead><tr><th>CÓDIGO</th><th>PLANO</th><th>DURAÇÃO</th><th>VALOR</th>{!isEdit && <th></th>}</tr></thead>
+                  <tbody><tr><td>{plano.id}</td><td>{plano.nomePlano}</td><td>{plano.duracaoMeses} {plano.duracaoMeses === 1 ? 'mês' : 'meses'}</td>
+                    <td>{plano.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                    {!isEdit && <td><button type="button" className="btn-icon" title="Remover plano" onClick={() => setPlano(null)}><Trash2 size={16} /></button></td>}
+                  </tr></tbody>
+                </table></div>
+              ) : <p>Nenhum plano adicionado.</p>}
+              {isEdit && plano && <p>O plano e a data de emissão não podem ser alterados após a venda.</p>}
             </div>
 
             {/* Produtos */}
@@ -1145,6 +1154,13 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
             setShowProdutoModal(false);
           }}
         />
+      )}
+
+      {showPlanoModal && (
+        <PlanoLookupModal onClose={() => setShowPlanoModal(false)} onSelect={selecionado => {
+          setPlano(selecionado);
+          setShowPlanoModal(false);
+        }} />
       )}
 
       {showVeiculoModal && (

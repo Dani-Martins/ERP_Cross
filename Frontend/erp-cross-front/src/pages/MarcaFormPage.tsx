@@ -73,7 +73,7 @@ export default function MarcaFormPage({ marcaId, onClose }: { marcaId?: number; 
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
       if (axiosErr.response?.status === 409) {
-        setError(axiosErr.response.data?.message ?? 'Já existe uma marca com esse nome.');
+        setError(axiosErr.response.data?.message ?? 'Não foi possível salvar a marca.');
       } else {
         setError('Erro ao salvar a marca.');
       }

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Truck, Pencil } from 'lucide-react';
 import { FornecedorService } from '../services/fornecedorService';
 import type { FornecedorView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 import './PaisesPage.css';
 
 export default function FornecedorViewPage({ fornecedorId, onClose, onEdit }: { fornecedorId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
@@ -146,6 +147,11 @@ export default function FornecedorViewPage({ fornecedorId, onClose, onEdit }: { 
             </div>
 
             <div className="view-group">
+              <span className="view-label">Transportadora</span>
+              <span className="view-value">{fornecedor.nomeTransportadora || '—'}</span>
+            </div>
+
+            <div className="view-group">
               <span className="view-label">Status</span>
               <span className={`status-badge ${fornecedor.ativo ? 'status-active' : 'status-inactive'}`}>
                 {fornecedor.ativo ? 'Ativo' : 'Inativo'}
@@ -161,13 +167,13 @@ export default function FornecedorViewPage({ fornecedorId, onClose, onEdit }: { 
               <div className="view-group">
                 <span className="view-label">Criado em</span>
                 <span className="view-value view-muted">
-                  {fornecedor.dataCriacao ? new Date(fornecedor.dataCriacao).toLocaleDateString('pt-BR') : '—'}
+                  {formatDate(fornecedor.dataCriacao)}
                 </span>
               </div>
               <div className="view-group">
                 <span className="view-label">Atualizado em</span>
                 <span className="view-value view-muted">
-                  {fornecedor.dataAtualizacao ? new Date(fornecedor.dataAtualizacao).toLocaleDateString('pt-BR') : '—'}
+                  {formatDate(fornecedor.dataAtualizacao)}
                 </span>
               </div>
             </div>

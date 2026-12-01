@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Truck } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { FornecedorService } from '../services/fornecedorService';
 import type { FornecedorView } from '../types/entities';
 import FornecedorFormPage from './FornecedorFormPage';
@@ -28,6 +29,7 @@ export default function FornecedoresPage() {
   // Estado de ação: qual ID está sendo acionado
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -52,6 +54,7 @@ export default function FornecedoresPage() {
 
   const filtered = fornecedores.filter((f) => {
     const matchSearch =
+      f.id.toString().includes(search) ||
       f.nome.toLowerCase().includes(search.toLowerCase()) ||
       (f.nomeFantasia?.toLowerCase().includes(search.toLowerCase()) ?? false) ||
       f.cpfCnpj.includes(search) ||
@@ -65,12 +68,15 @@ export default function FornecedoresPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await FornecedorService.delete(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o fornecedor. Tente novamente.'
+        : 'Não foi possível excluir o fornecedor. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -101,7 +107,7 @@ export default function FornecedoresPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome, fantasia, CNPJ ou cidade..."
+              placeholder="Buscar por ID, nome, fantasia, CNPJ ou cidade..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -175,7 +181,7 @@ export default function FornecedoresPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(f.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(f.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -218,6 +224,7 @@ export default function FornecedoresPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este fornecedor? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

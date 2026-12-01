@@ -160,8 +160,9 @@ export default function NotaVendaPage() {
                 const contaEmAberto = contasDaNota.some(conta =>
                   conta.ativo && conta.status !== 'CANCELADO' && !conta.dataCancelamento
                 );
+                const vendaSemCobranca = Boolean(nota.planoId) && nota.totalPagar === 0 && contasDaNota.length === 0;
                 const podeCancelar = nota.ativo && nota.status?.toUpperCase() !== 'CANCELADO' &&
-                  contasDaNota.length > 0 && !parcelaPaga && contaEmAberto;
+                  !parcelaPaga && (contaEmAberto || vendaSemCobranca);
                 const motivoBloqueio = parcelaPaga
                   ? 'Não é possível cancelar: já existe parcela paga/recebida.'
                   : contasDaNota.length === 0

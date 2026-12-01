@@ -38,6 +38,9 @@ public class ClienteService
         var c = await _repository.GetByIdAsync(id);
         if (c == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj, excludeId: id))
             throw new InvalidOperationException($"Já existe outro cliente cadastrado com o CPF/CNPJ '{dto.CpfCnpj}'.");
 
@@ -53,6 +56,16 @@ public class ClienteService
         return await _repository.UpdateAsync(c);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar este cliente: existem vendas ou contas a receber ativas vinculadas. Exclua ou desvincule esses cadastros primeiro.");
+    }
 }
 

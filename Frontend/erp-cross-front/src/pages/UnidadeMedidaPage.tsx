@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Ruler } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { UnidadeMedidaService } from '../services/unidadeMedidaService';
 import type { UnidadeMedidaView } from '../types/entities';
 import UnidadeMedidaFormPage from './UnidadeMedidaFormPage';
@@ -18,6 +19,7 @@ export default function UnidadeMedidaPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function UnidadeMedidaPage() {
 
   const filtered = unidades.filter((u) => {
     const matchSearch =
+      u.id.toString().includes(search) ||
       u.nomeUnidade.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'todos' ||
@@ -52,12 +55,15 @@ export default function UnidadeMedidaPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await UnidadeMedidaService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a unidade de medida. Tente novamente.'
+        : 'Não foi possível excluir a unidade de medida. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -88,7 +94,7 @@ export default function UnidadeMedidaPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -151,7 +157,7 @@ export default function UnidadeMedidaPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(unidade.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(unidade.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -194,6 +200,7 @@ export default function UnidadeMedidaPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta unidade de medida? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

@@ -11,15 +11,17 @@ public class NotaVendaRepository
     public NotaVendaRepository(IDbConnection db) { _db = db; }
 
     private const string SelectColumns =
-        "nv.Id, nv.NumeroNota, nv.Modelo, nv.Serie, nv.ClienteId, nv.DataEmissao, nv.DataChegada, nv.TransportadoraId, nv.PlacaVeiculo, " +
+        "nv.Id, nv.NumeroNota, nv.Modelo, nv.Serie, nv.ClienteId, nv.DataEmissao, nv.TransportadoraId, nv.PlacaVeiculo, " +
         "nv.TipoFrete, nv.ValorFrete, nv.Desconto, nv.OutrosCustos, nv.TotalProdutos, nv.TotalPagar, nv.CondicaoPagamentoId, nv.Observacao, nv.Status, nv.Ativo, nv.CriadoEm, nv.AtualizadoEm, " +
-        "cl.Nome AS NomeCliente, cp.NomeCondicao AS NomeCondicaoPagamento, t.Nome AS NomeTransportadora";
+        "cl.Nome AS NomeCliente, cp.NomeCondicao AS NomeCondicaoPagamento, t.Nome AS NomeTransportadora, " +
+        "m.PlanoId, m.NomePlano, m.Valor AS ValorPlano, m.DuracaoMeses AS DuracaoPlanoMeses";
 
     private const string FromJoin = @"
         FROM NotaVenda nv
         LEFT JOIN Clientes cl ON nv.ClienteId = cl.Id
         LEFT JOIN CondicoesPagamento cp ON nv.CondicaoPagamentoId = cp.Id
-        LEFT JOIN Transportadoras t ON nv.TransportadoraId = t.Id";
+        LEFT JOIN Transportadoras t ON nv.TransportadoraId = t.Id
+        LEFT JOIN matriculas m ON m.NotaVendaId = nv.Id";
 
     public async Task<IEnumerable<NotaVenda>> GetAllAsync()
         => await _db.QueryAsync<NotaVenda>($"SELECT {SelectColumns} {FromJoin}");
@@ -30,15 +32,19 @@ public class NotaVendaRepository
             new { NumeroNota = numeroNota, Modelo = modelo, Serie = serie, ClienteId = clienteId, ExcludeId = excludeId }, transaction);
 
     public async Task<bool> InsertAsync(NotaVenda n, IDbTransaction? transaction = null)
-        => await _db.ExecuteAsync(
-            @"INSERT INTO NotaVenda (NumeroNota, Modelo, Serie, ClienteId, DataEmissao, DataChegada, TransportadoraId, PlacaVeiculo,
+    {
+        n.Id = await _db.ExecuteScalarAsync<long>(
+            @"INSERT INTO NotaVenda (NumeroNota, Modelo, Serie, ClienteId, DataEmissao, TransportadoraId, PlacaVeiculo,
               TipoFrete, ValorFrete, Desconto, OutrosCustos, TotalProdutos, TotalPagar, CondicaoPagamentoId, Observacao, Status, Ativo, CriadoEm)
-              VALUES (@NumeroNota, @Modelo, @Serie, @ClienteId, @DataEmissao, @DataChegada, @TransportadoraId, @PlacaVeiculo,
-              @TipoFrete, @ValorFrete, @Desconto, @OutrosCustos, @TotalProdutos, @TotalPagar, @CondicaoPagamentoId, @Observacao, @Status, @Ativo, NOW())", n, transaction) > 0;
+              VALUES (@NumeroNota, @Modelo, @Serie, @ClienteId, @DataEmissao, @TransportadoraId, @PlacaVeiculo,
+              @TipoFrete, @ValorFrete, @Desconto, @OutrosCustos, @TotalProdutos, @TotalPagar, @CondicaoPagamentoId, @Observacao, @Status, @Ativo, NOW());
+              SELECT LAST_INSERT_ID();", n, transaction);
+        return n.Id > 0;
+    }
 
     public async Task<bool> UpdateAsync(NotaVenda n, IDbTransaction? transaction = null)
         => await _db.ExecuteAsync(
-            @"UPDATE NotaVenda SET DataEmissao=@DataEmissao, DataChegada=@DataChegada, TransportadoraId=@TransportadoraId,
+            @"UPDATE NotaVenda SET DataEmissao=@DataEmissao, TransportadoraId=@TransportadoraId,
               PlacaVeiculo=@PlacaVeiculo, TipoFrete=@TipoFrete, ValorFrete=@ValorFrete,
               Desconto=@Desconto, OutrosCustos=@OutrosCustos, TotalProdutos=@TotalProdutos, TotalPagar=@TotalPagar, CondicaoPagamentoId=@CondicaoPagamentoId,
               Observacao=@Observacao, Status=@Status, Ativo=@Ativo, AtualizadoEm=NOW()

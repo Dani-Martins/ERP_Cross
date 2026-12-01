@@ -58,6 +58,14 @@ public class FornecedorRepository
         return await _connection.ExecuteAsync(sql, f) > 0;
     }
 
+    public async Task<bool> PossuiVinculosAtivosAsync(int id)
+    {
+        const string sql = @"
+            SELECT EXISTS(SELECT 1 FROM NotaCompra WHERE FornecedorId = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM ContaPagar WHERE FornecedorId = @Id AND Ativo = 1)";
+        return await _connection.ExecuteScalarAsync<bool>(sql, new { Id = id });
+    }
+
     public async Task<bool> DeleteAsync(int id)
         => await _connection.ExecuteAsync("UPDATE Fornecedores SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id", new { Id = id }) > 0;
 }

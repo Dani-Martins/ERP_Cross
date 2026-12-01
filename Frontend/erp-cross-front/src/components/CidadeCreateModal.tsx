@@ -54,7 +54,7 @@ export default function CidadeCreateModal({ onCreated, onClose, zBase = 1100 }: 
   return (
     <>
       <div className="modal-overlay" style={{ zIndex: zBase }} onClick={onClose}>
-        <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
+        <div className="modal modal-cidade modal-localizacao-create" onClick={e => e.stopPropagation()}>
           <div className="modal-header">
             <h2>Nova Cidade</h2>
             <button className="modal-close" onClick={onClose}><X size={18} /></button>
@@ -65,7 +65,7 @@ export default function CidadeCreateModal({ onCreated, onClose, zBase = 1100 }: 
                 <label>Código</label>
                 <input type="text" readOnly value={nextId} />
               </div>
-              <div className="form-group">
+              <div className="form-group city-field">
                 <label>Cidade *</label>
                 <input
                   type="text"
@@ -76,7 +76,7 @@ export default function CidadeCreateModal({ onCreated, onClose, zBase = 1100 }: 
                 />
               </div>
               <div className="form-row">
-                <div className="form-group">
+                <div className="form-group cidade-ddd-field">
                   <label>DDD *</label>
                   <input
                     type="text"
@@ -86,25 +86,39 @@ export default function CidadeCreateModal({ onCreated, onClose, zBase = 1100 }: 
                     onChange={e => setForm({ ...form, ddd: e.target.value.replace(/\D/g, '') })}
                   />
                 </div>
-                <div className="form-group">
-                  <label>Estado *</label>
-                  <div className="lookup-field">
+                <div className="form-group lookup-code-group">
+                  <label htmlFor="cidade-create-estado-id">Cód.</label>
+                  <div style={{ display: 'flex', gap: '4px' }}>
                     <input
+                      id="cidade-create-estado-id"
                       type="text"
+                      value={form.idEstado > 0 ? form.idEstado : ''}
+                      placeholder="ID"
                       readOnly
-                      placeholder="Selecione um estado..."
-                      value={nomeEstado}
                       className="lookup-input"
+                      style={{ width: '100%', textAlign: 'center' }}
                     />
                     <button
                       type="button"
                       className="btn-lookup"
                       onClick={() => setShowEstadoModal(true)}
                       title="Pesquisar estado"
+                      style={{ padding: '4px 8px' }}
                     >
                       <Search size={16} />
                     </button>
                   </div>
+                </div>
+                <div className="form-group cidade-estado-field">
+                  <label htmlFor="cidade-create-estado-nome">Estado *</label>
+                  <input
+                    id="cidade-create-estado-nome"
+                    type="text"
+                    readOnly
+                    placeholder="Selecione um estado..."
+                    value={nomeEstado}
+                    className="lookup-input"
+                  />
                 </div>
               </div>
               <div className="form-group form-check">

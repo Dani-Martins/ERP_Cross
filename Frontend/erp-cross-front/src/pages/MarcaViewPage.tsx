@@ -3,13 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Badge, Pencil } from 'lucide-react';
 import { MarcaService } from '../services/marcaService';
 import type { MarcaView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 import './PaisesPage.css';
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
-}
 
 export default function MarcaViewPage({ marcaId, onClose, onEdit }: { marcaId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
   const routeParams = useParams<{ id: string }>();

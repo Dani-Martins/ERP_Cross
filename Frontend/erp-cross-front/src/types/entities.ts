@@ -277,35 +277,41 @@ export type ProdutoUpdate = ProdutoCreate;
 // ── Plano ─────────────────────────────────────────────────────────────────────
 export interface PlanoView {
   id: number;
-  nome: string;
-  descricao?: string;
+  nomePlano: string;
   valor: number;
-  duracaoDias: number;
+  duracaoMeses: number;
+  ativo: boolean;
+  dataCriacao: string;
+  dataAtualizacao: string;
 }
 export interface PlanoCreate {
-  nome: string;
-  descricao?: string;
+  nomePlano: string;
   valor: number;
-  duracaoDias: number;
+  duracaoMeses: number;
+  ativo: boolean;
 }
 export type PlanoUpdate = PlanoCreate;
 
 // ── Matrícula ─────────────────────────────────────────────────────────────────
 export interface MatriculaView {
   id: number;
+  notaVendaId: number;
+  planoId: number;
+  nomePlano: string;
+  duracaoMeses: number;
+  valor: number;
   dataInicio: string;
   dataFim: string;
-  idCliente: number;
-  nomeCliente?: string;
-  idPlano: number;
-  nomePlano?: string;
+  dataCriacao: string;
+  clienteId: number;
+  nomeCliente: string;
+  numeroNota: string;
+  modelo: string;
+  serie: string;
+  statusNota?: string;
+  notaAtiva: boolean;
+  situacao: 'Vigente' | 'Programada' | 'Encerrada' | 'Cancelada';
 }
-export interface MatriculaCreate {
-  dataInicio: string;
-  idCliente: number;
-  idPlano: number;
-}
-export type MatriculaUpdate = MatriculaCreate;
 
 // ── Forma de Pagamento ────────────────────────────────────────────────────────
 export interface FormaPagamentoView {
@@ -523,7 +529,6 @@ export interface NotaVendaView {
   clienteId: number;
   nomeCliente?: string;
   dataEmissao: string;
-  dataChegada?: string;
   transportadoraId?: number;
   nomeTransportadora?: string;
   placaVeiculo?: string;
@@ -538,6 +543,10 @@ export interface NotaVendaView {
   observacao?: string;
   status?: string;
   ativo: boolean;
+  planoId?: number;
+  nomePlano?: string;
+  valorPlano?: number;
+  duracaoPlanoMeses?: number;
   produtos?: NotaVendaItemView[];
   parcelas?: ParcelaNotaVenda[];
   criadoEm: string;
@@ -551,7 +560,6 @@ export interface NotaVendaCreate {
   serie: string;
   clienteId: number;
   dataEmissao: string;
-  dataChegada?: string;
   transportadoraId?: number;
   placaVeiculo?: string;
   tipoFrete: string;
@@ -564,6 +572,8 @@ export interface NotaVendaCreate {
   observacao?: string;
   status?: string;
   ativo: boolean;
+  planoId?: number;
+  valorPlano?: number;
   produtos?: NotaVendaItemCreate[];
   itens?: NotaVendaItemCreate[];
   parcelas?: ParcelaNotaVenda[];

@@ -31,6 +31,9 @@ public class FornecedorService
         var f = await _repository.GetByIdAsync(id);
         if (f == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         f.Nome = dto.Nome; f.NomeFantasia = dto.NomeFantasia; f.CpfCnpj = dto.CpfCnpj; f.RgIe = dto.RgIe;
         f.Contato2 = dto.Contato2; f.Celular = dto.Celular; f.Email = dto.Email;
         f.Cep = dto.Cep; f.Endereco = dto.Endereco; f.Numero = dto.Numero; f.Complemento = dto.Complemento; f.Bairro = dto.Bairro;
@@ -39,6 +42,16 @@ public class FornecedorService
         return await _repository.UpdateAsync(f);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar este fornecedor: existem compras ou contas a pagar ativas vinculadas.");
+    }
 }
 

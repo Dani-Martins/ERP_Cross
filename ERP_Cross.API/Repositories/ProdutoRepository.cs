@@ -185,6 +185,14 @@ public class ProdutoRepository
         return (saldo, custo);
     }
 
+    public async Task<bool> PossuiVinculosAtivosAsync(int id)
+    {
+        const string sql = @"
+            SELECT EXISTS(SELECT 1 FROM NotaCompraItem WHERE ProdutoId = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM NotaVendaProduto WHERE ProdutoId = @Id AND Ativo = 1)";
+        return await _db.ExecuteScalarAsync<bool>(sql, new { Id = id });
+    }
+
     public async Task<bool> DeleteAsync(int id)
         => await _db.ExecuteAsync("UPDATE Produto SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id", new { Id = id }) > 0;
 

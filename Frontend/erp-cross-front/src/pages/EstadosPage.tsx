@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, X, Map, Eye } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { EstadoService } from '../services/estadoService';
 import type { EstadoView } from '../types/entities';
 import EstadoFormPage from './EstadoFormPage';
@@ -18,6 +19,7 @@ export default function EstadosPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function EstadosPage() {
 
   const filtered = estados.filter((e) => {
     const matchSearch =
+      e.id.toString().includes(search) ||
       e.nomeEstado.toLowerCase().includes(search.toLowerCase()) ||
       e.uf.toLowerCase().includes(search.toLowerCase()) ||
       (e.nomePais ?? '').toLowerCase().includes(search.toLowerCase());
@@ -54,12 +57,15 @@ export default function EstadosPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await EstadoService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o estado. Tente novamente.'
+        : 'Não foi possível excluir o estado. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -90,7 +96,7 @@ export default function EstadosPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome, sigla ou país..."
+              placeholder="Buscar por ID, nome, sigla ou país..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -155,7 +161,7 @@ export default function EstadosPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(e.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(e.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -198,6 +204,7 @@ export default function EstadosPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este estado? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

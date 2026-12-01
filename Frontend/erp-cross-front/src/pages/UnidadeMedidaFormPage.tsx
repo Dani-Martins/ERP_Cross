@@ -75,7 +75,7 @@ export default function UnidadeMedidaFormPage({ unidadeId, onClose }: { unidadeI
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
       if (axiosErr.response?.status === 409) {
-        setError(axiosErr.response.data?.message ?? 'Já existe uma unidade de medida com esse nome.');
+        setError(axiosErr.response.data?.message ?? 'Não foi possível salvar a unidade de medida.');
       } else {
         setError('Erro ao salvar a unidade de medida.');
       }

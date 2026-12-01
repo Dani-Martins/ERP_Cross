@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Package } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { ProdutoService } from '../services/produtoService';
 import type { ProdutoView } from '../types/entities';
 import ProdutoFormPage from './ProdutoFormPage';
@@ -18,6 +19,7 @@ export default function ProdutoPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function ProdutoPage() {
 
   const filtered = produtos.filter((p) => {
     const matchSearch =
+      p.id.toString().includes(search) ||
       p.nomeProduto.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'todos' ||
@@ -52,12 +55,15 @@ export default function ProdutoPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await ProdutoService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o produto. Tente novamente.'
+        : 'Não foi possível excluir o produto. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -88,7 +94,7 @@ export default function ProdutoPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -165,7 +171,7 @@ export default function ProdutoPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(produto.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(produto.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -208,6 +214,7 @@ export default function ProdutoPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este produto? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

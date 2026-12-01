@@ -452,12 +452,44 @@
   max-width: 540px;
 }
 
+.modal.modal-plano {
+  max-width: 600px;
+}
+
+.modal.modal-cadastro-plano {
+  max-width: 520px;
+}
+
 .modal.modal-estado {
   max-width: 720px;
 }
 
 .modal.modal-cidade {
   max-width: 720px;
+}
+
+.modal-localizacao-create .modal-form {
+  overflow-y: auto;
+  padding-left: 56px;
+  padding-right: 56px;
+}
+
+@media (max-width: 700px) {
+  .modal-localizacao-create .modal-form {
+    padding-left: 44px;
+    padding-right: 44px;
+  }
+}
+
+@media (max-width: 520px) {
+  .modal-localizacao-create .form-row:has(> .lookup-code-group) {
+    flex-wrap: wrap;
+  }
+
+  .modal-localizacao-create .form-row:has(> .lookup-code-group) > .cidade-estado-field,
+  .modal-localizacao-create .form-row:has(> .lookup-code-group) > .estado-pais-field {
+    flex: 1 1 160px;
+  }
 }
 
 .modal.modal-cliente {
@@ -490,8 +522,9 @@
 
 .modal.modal-unidade-medida,
 .modal.modal-marca,
-.modal.modal-categoria {
-  max-width: 440px;
+.modal.modal-categoria,
+.modal.modal-classificacao-create {
+  max-width: 400px;
 }
 
 .modal.modal-forma-pagamento {
@@ -708,6 +741,30 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+}
+
+.form-row.plano-fields-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.form-row.plano-cadastro-row {
+  grid-template-columns: minmax(0, 125px) minmax(0, 230px);
+}
+
+@media (max-width: 420px) {
+  .form-row.plano-cadastro-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.plano-fields-row .form-group,
+.plano-fields-row input {
+  min-width: 0;
+  width: 100%;
+}
+
+.plano-fields-row .plano-duracao-field input {
+  max-width: 90px;
 }
 
 .form-row.nota-transporte-row:has(> .lookup-code-group) {
@@ -1108,6 +1165,8 @@
 
 /* ── Modal de lookup (pesquisa com tabela) ─────────────────────────────────── */
 .modal-lookup { max-width: 640px; }
+
+.modal.modal-classificacao-lookup { max-width: 500px; }
 
 .lookup-modal-body { padding-top: 12px; }
 
@@ -1576,6 +1635,24 @@
   width: 18ch;
 }
 
+.funcionario-identificacao-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.funcionario-nome-field {
+  width: 320px;
+  max-width: 100%;
+}
+
+.funcionario-nome-field > input {
+  width: 100%;
+  max-width: 320px;
+  box-sizing: border-box;
+}
+
 .funcionario-documentos-row {
   display: flex;
   align-items: flex-start;
@@ -1688,7 +1765,7 @@
   box-sizing: border-box;
 }
 
-.form-group.funcionario-cargo-code-group .lookup-input {
+.form-row.funcionario-cargo-salario-row .form-group.funcionario-cargo-code-group .lookup-input {
   width: 70px !important;
 }
 
@@ -1732,19 +1809,16 @@
   flex: 0 1 auto;
 }
 
-.funcionario-contato-row {
-  flex-wrap: nowrap;
-}
-
 .funcionario-celular-field,
 .funcionario-contato2-field {
   width: 150px;
   flex: 0 0 150px;
 }
 
-.funcionario-email-field {
-  width: 280px;
-  flex: 0 1 280px;
+.funcionario-contato-row > .form-group.funcionario-email-field {
+  width: 350px;
+  flex: 1 1 260px;
+  max-width: min(350px, 100%);
   min-width: 0;
 }
 
@@ -1752,13 +1826,16 @@
   width: 150px;
 }
 
-.funcionario-bairro-field,
-.funcionario-complemento-field {
+.funcionario-bairro-field {
   width: 280px;
 }
 
+.funcionario-complemento-field {
+  width: 200px;
+}
+
 .funcionario-logradouro-field {
-  width: min(480px, 100%);
+  width: min(360px, 100%);
 }
 
 .funcionario-numero-field {
@@ -1777,19 +1854,13 @@
   box-sizing: border-box;
 }
 
-@media (max-width: 700px) {
-  .funcionario-contato-row {
-    flex-wrap: wrap;
-  }
-}
-
 .form-row.funcionario-cidade-lookup-row > .form-group.funcionario-cidade-name-field {
-  flex: 0 1 400px;
+  flex: 0 1 300px;
 }
 
 .funcionario-cidade-name-field input {
   width: 100%;
-  max-width: 400px;
+  max-width: 300px;
   box-sizing: border-box;
 }
 
@@ -1843,8 +1914,10 @@
   flex: 0 0 auto;
 }
 
-.cliente-limite-credito-field {
+.form-row.cliente-dados-comerciais-row > .form-group.cliente-limite-credito-field {
+  flex: 0 1 160px;
   width: 160px;
+  max-width: 100%;
 }
 
 .cliente-condicao-code-group .lookup-input,

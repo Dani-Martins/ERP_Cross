@@ -34,6 +34,9 @@ public class CategoriaService
         var categoria = await _repository.GetByIdAsync(id);
         if (categoria == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         categoria.NomeCategoria = dto.NomeCategoria;
         categoria.Descricao = dto.Descricao;
         categoria.Ativo = dto.Ativo;
@@ -41,6 +44,16 @@ public class CategoriaService
         return await _repository.UpdateAsync(categoria);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta categoria: existem produtos ativos vinculados. Exclua ou desvincule esses produtos primeiro.");
+    }
 }
 

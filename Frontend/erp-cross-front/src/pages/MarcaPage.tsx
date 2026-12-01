@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Badge } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { MarcaService } from '../services/marcaService';
 import type { MarcaView } from '../types/entities';
 import MarcaFormPage from './MarcaFormPage';
@@ -18,6 +19,7 @@ export default function MarcaPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function MarcaPage() {
 
   const filtered = marcas.filter((m) => {
     const matchSearch =
+      m.id.toString().includes(search) ||
       m.nomeMarca.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'todos' ||
@@ -52,12 +55,15 @@ export default function MarcaPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await MarcaService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a marca. Tente novamente.'
+        : 'Não foi possível excluir a marca. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -88,7 +94,7 @@ export default function MarcaPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -149,7 +155,7 @@ export default function MarcaPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(marca.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(marca.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -192,6 +198,7 @@ export default function MarcaPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta marca? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

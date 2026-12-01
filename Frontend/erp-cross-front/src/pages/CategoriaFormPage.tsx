@@ -73,7 +73,7 @@ export default function CategoriaFormPage({ categoriaId, onClose }: { categoriaI
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
       if (axiosErr.response?.status === 409) {
-        setError(axiosErr.response.data?.message ?? 'Já existe uma categoria com esse nome.');
+        setError(axiosErr.response.data?.message ?? 'Não foi possível salvar a categoria.');
       } else {
         setError('Erro ao salvar a categoria.');
       }

@@ -49,6 +49,9 @@ public class PaisService
         var pais = await _repository.GetByIdAsync(id);
         if (pais == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         if (await _repository.NomeExistsAsync(dto.NomePais, excludeId: id))
             throw new InvalidOperationException($"Já existe um país cadastrado com o nome '{dto.NomePais}'.");
 
@@ -65,7 +68,14 @@ public class PaisService
 
     public async Task<bool> DeleteAsync(int id)
     {
+        await ValidarExclusaoAsync(id);
         return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar este país: existem estados ativos vinculados. Exclua ou desvincule esses estados primeiro.");
     }
 }
 

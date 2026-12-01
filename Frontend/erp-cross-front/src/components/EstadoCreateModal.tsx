@@ -52,7 +52,7 @@ export default function EstadoCreateModal({ onCreated, onClose, zBase = 1100 }: 
         style={{ zIndex: zBase }}
         onClick={onClose}
       >
-        <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
+        <div className="modal modal-estado modal-localizacao-create" onClick={e => e.stopPropagation()}>
           <div className="modal-header">
             <h2>Novo Estado</h2>
             <button className="modal-close" onClick={onClose}><X size={18} /></button>
@@ -63,7 +63,7 @@ export default function EstadoCreateModal({ onCreated, onClose, zBase = 1100 }: 
                 <label>Código</label>
                 <input type="text" readOnly value={nextId} />
               </div>
-              <div className="form-group">
+              <div className="form-group state-field">
                 <label>Estado *</label>
                 <input
                   type="text"
@@ -74,8 +74,8 @@ export default function EstadoCreateModal({ onCreated, onClose, zBase = 1100 }: 
                 />
               </div>
               <div className="form-row">
-                <div className="form-group">
-                  <label>UF *</label>
+                <div className="form-group estado-uf-field">
+                  <label>Sigla *</label>
                   <input
                     type="text"
                     placeholder="Ex: SP"
@@ -84,25 +84,39 @@ export default function EstadoCreateModal({ onCreated, onClose, zBase = 1100 }: 
                     onChange={e => setForm({ ...form, uf: e.target.value.toUpperCase() })}
                   />
                 </div>
-                <div className="form-group">
-                  <label>País *</label>
-                  <div className="lookup-field">
+                <div className="form-group lookup-code-group">
+                  <label htmlFor="estado-create-pais-id">Cód.</label>
+                  <div style={{ display: 'flex', gap: '4px' }}>
                     <input
+                      id="estado-create-pais-id"
                       type="text"
+                      value={form.idPais > 0 ? form.idPais : ''}
+                      placeholder="ID"
                       readOnly
-                      placeholder="Selecione um país..."
-                      value={nomePais}
                       className="lookup-input"
+                      style={{ width: '100%', textAlign: 'center' }}
                     />
                     <button
                       type="button"
                       className="btn-lookup"
                       onClick={() => setShowPaisModal(true)}
                       title="Pesquisar país"
+                      style={{ padding: '4px 8px' }}
                     >
                       <Search size={16} />
                     </button>
                   </div>
+                </div>
+                <div className="form-group estado-pais-field">
+                  <label htmlFor="estado-create-pais-nome">País *</label>
+                  <input
+                    id="estado-create-pais-nome"
+                    type="text"
+                    readOnly
+                    placeholder="Selecione um país..."
+                    value={nomePais}
+                    className="lookup-input"
+                  />
                 </div>
               </div>
               <div className="form-group form-check">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UserCircle, Plus, Search, X, Eye, Pencil, Trash2 } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { ClienteService } from '../services/clienteService';
 import type { ClienteView } from '../types/entities';
 import ClienteFormPage from './ClienteFormPage';
@@ -32,6 +33,7 @@ export default function ClientesPage() {
   // Estado de ação: qual ID está sendo acionado
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   function fecharModal() {
     setShowCreate(false);
@@ -56,6 +58,7 @@ export default function ClientesPage() {
       !c.ativo;
     const s = search.toLowerCase();
     const matchSearch = !s ||
+      c.id.toString().includes(s) ||
       c.nome.toLowerCase().includes(s) ||
       (c.nomeFantasia?.toLowerCase().includes(s) ?? false) ||
       c.cpfCnpj.includes(s) ||
@@ -66,10 +69,18 @@ export default function ClientesPage() {
   async function handleDelete() {
     if (deleteId == null) return;
     setDeleting(true);
-    await ClienteService.remove(deleteId);
-    setDeleteId(null);
-    setDeleting(false);
-    load();
+    setDeleteError('');
+    try {
+      await ClienteService.remove(deleteId);
+      setDeleteId(null);
+      load();
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o cliente. Tente novamente.'
+        : 'Não foi possível excluir o cliente. Tente novamente.');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -93,7 +104,7 @@ export default function ClientesPage() {
             <Search size={15} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome, CPF/CNPJ ou cidade..."
+              placeholder="Buscar por ID, nome, CPF/CNPJ ou cidade..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -152,7 +163,7 @@ export default function ClientesPage() {
                     <button className="btn-icon btn-edit" title="Editar" onClick={() => setEditingId(c.id)}>
                       <Pencil size={16} />
                     </button>
-                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => setDeleteId(c.id)}>
+                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => { setDeleteError(''); setDeleteId(c.id); }}>
                       <Trash2 size={16} />
                     </button>
                   </td>
@@ -194,6 +205,7 @@ export default function ClientesPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este cliente? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

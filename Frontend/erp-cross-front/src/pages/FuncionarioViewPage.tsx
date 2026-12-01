@@ -3,13 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { UserCircle, Pencil } from 'lucide-react';
 import { FuncionarioService } from '../services/funcionarioService';
 import type { FuncionarioView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 import './PaisesPage.css';
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
-}
 
 function formatMoney(value?: number | null) {
   return value == null ? '—' : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

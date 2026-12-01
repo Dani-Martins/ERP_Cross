@@ -563,12 +563,9 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
                           <input id="id" type="text" readOnly value={nextId} />
                         </div>
 
-                        <div className="form-row">
+                        <div className="form-row funcionario-identificacao-row">
 
-                            <div
-                                className="form-group"
-                                style={{ gridColumn: 'span 2' }}
-                            >
+                            <div className="form-group funcionario-nome-field">
 
                                 <label>
 
@@ -589,6 +586,24 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
                                     }
                                 />
 
+                            </div>
+
+                            <div className="form-group funcionario-sexo-field">
+                                <label>Sexo</label>
+                                <select
+                                    value={form.sexo}
+                                    onChange={e =>
+                                        setForm({
+                                            ...form,
+                                            sexo: e.target.value
+                                        })
+                                    }
+                                >
+                                    <option value="">Não informado</option>
+                                    <option value="M">Masculino</option>
+                                    <option value="F">Feminino</option>
+                                    <option value="O">Outro</option>
+                                </select>
                             </div>
 
                         </div>
@@ -662,24 +677,6 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
                                     }
                                 />
 
-                            </div>
-
-                            <div className="form-group funcionario-sexo-field">
-                                <label>Sexo</label>
-                                <select
-                                    value={form.sexo}
-                                    onChange={e =>
-                                        setForm({
-                                            ...form,
-                                            sexo: e.target.value
-                                        })
-                                    }
-                                >
-                                    <option value="">Não informado</option>
-                                    <option value="M">Masculino</option>
-                                    <option value="F">Feminino</option>
-                                    <option value="O">Outro</option>
-                                </select>
                             </div>
 
                         </div>
@@ -1016,44 +1013,6 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
 
                             </div>
 
-                        </div>
-
-                        <div className="form-row funcionario-logradouro-row">
-
-                            <div
-                                className="form-group funcionario-logradouro-field"
-                                style={{
-                                    gridColumn: 'span 2'
-                                }}
-                            >
-
-                                <label>
-
-                                    Logradouro *
-
-                                </label>
-
-                                <input
-                                    type="text"
-                                    value={form.endereco}
-                                    onChange={e =>
-                                        setForm({
-
-                                            ...form,
-
-                                            endereco:
-                                                e.target.value.toUpperCase()
-
-                                        })
-                                    }
-                                />
-
-                            </div>
-
-                        </div>
-
-                        <div className="form-row funcionario-endereco-row">
-
                             <div className="form-group funcionario-numero-field">
 
                                 <label>
@@ -1072,6 +1031,35 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
 
                                             numero:
                                                 e.target.value
+
+                                        })
+                                    }
+                                />
+
+                            </div>
+
+                        </div>
+
+                        <div className="form-row funcionario-logradouro-row">
+
+                            <div className="form-group funcionario-logradouro-field">
+
+                                <label>
+
+                                    Logradouro *
+
+                                </label>
+
+                                <input
+                                    type="text"
+                                    value={form.endereco}
+                                    onChange={e =>
+                                        setForm({
+
+                                            ...form,
+
+                                            endereco:
+                                                e.target.value.toUpperCase()
 
                                         })
                                     }

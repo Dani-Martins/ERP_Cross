@@ -34,6 +34,9 @@ public class UnidadeMedidaService
         var unidade = await _repository.GetByIdAsync(id);
         if (unidade == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         unidade.NomeUnidade = dto.NomeUnidade;
         unidade.Sigla = dto.Sigla;
         unidade.Ativo = dto.Ativo;
@@ -41,6 +44,16 @@ public class UnidadeMedidaService
         return await _repository.UpdateAsync(unidade);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta unidade de medida: existem produtos ou itens ativos de compra ou venda vinculados.");
+    }
 }
 

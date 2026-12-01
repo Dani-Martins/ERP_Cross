@@ -13,7 +13,6 @@ public class CreateNotaVendaDto
     public string Serie { get; set; } = string.Empty;
     public int ClienteId { get; set; }
     public DateTime DataEmissao { get; set; }
-    public DateTime? DataChegada { get; set; }
     public int? TransportadoraId { get; set; }
     public string? PlacaVeiculo { get; set; }
     public string TipoFrete { get; set; } = "CIF";
@@ -26,12 +25,13 @@ public class CreateNotaVendaDto
     public string? Status { get; set; }
     public bool Ativo { get; set; } = true;
     public List<CreateNotaVendaProdutoDto>? Itens { get; set; }
+    public int? PlanoId { get; set; }
+    public decimal? ValorPlano { get; set; }
 }
 
 public class UpdateNotaVendaDto
 {
     public DateTime DataEmissao { get; set; }
-    public DateTime? DataChegada { get; set; }
     public int? TransportadoraId { get; set; }
     public string? PlacaVeiculo { get; set; }
     public string TipoFrete { get; set; } = "CIF";
@@ -44,6 +44,7 @@ public class UpdateNotaVendaDto
     public string? Status { get; set; }
     public bool Ativo { get; set; } = true;
     public List<CreateNotaVendaProdutoDto>? Itens { get; set; }
+    public int? PlanoId { get; set; }
 }
 
 public class NotaVendaView
@@ -53,7 +54,6 @@ public class NotaVendaView
     public string Serie { get; set; } = string.Empty;
     public int ClienteId { get; set; }
     public DateTime DataEmissao { get; set; }
-    public DateTime? DataChegada { get; set; }
     public int? TransportadoraId { get; set; }
     public string? PlacaVeiculo { get; set; }
     public string TipoFrete { get; set; } = string.Empty;

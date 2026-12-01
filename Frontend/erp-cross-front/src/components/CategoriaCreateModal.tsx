@@ -49,7 +49,7 @@ export default function CategoriaCreateModal({ onCreated, onClose, zBase = 1100 
 
   return (
     <div className="modal-overlay" style={{ zIndex: zBase }} onClick={onClose}>
-      <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
+      <div className="modal modal-sm modal-classificacao-create" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Nova Categoria</h2>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>

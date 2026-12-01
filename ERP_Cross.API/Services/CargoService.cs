@@ -36,6 +36,9 @@ public class CargoService
         var cargo = await _repository.GetByIdAsync(id);
         if (cargo == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         cargo.NomeCargo = dto.NomeCargo;
         cargo.Setor = dto.Setor;
         cargo.SalarioBase = dto.SalarioBase;
@@ -45,6 +48,16 @@ public class CargoService
         return await _repository.UpdateAsync(cargo);
     }
 
-    public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+    public async Task<bool> DeleteAsync(int id)
+    {
+        await ValidarExclusaoAsync(id);
+        return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar este cargo: existem funcionários ativos vinculados. Exclua ou desvincule esses funcionários primeiro.");
+    }
 }
 

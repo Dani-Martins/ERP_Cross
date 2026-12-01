@@ -51,7 +51,7 @@ export default function UnidadeMedidaCreateModal({ onCreated, onClose, zBase = 1
 
   return (
     <div className="modal-overlay" style={{ zIndex: zBase }} onClick={onClose}>
-      <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
+      <div className="modal modal-sm modal-classificacao-create" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Nova Unidade de Medida</h2>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>

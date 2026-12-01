@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { UserCircle, Plus, Search, X, Eye, Pencil, Trash2 } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { FuncionarioService } from '../services/funcionarioService';
 import type { FuncionarioView } from '../types/entities';
 import FuncionarioFormPage from './FuncionarioFormPage';
@@ -31,6 +32,7 @@ export default function FuncionariosPage() {
   // Estado de ação: qual ID está sendo acionado
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -55,6 +57,7 @@ export default function FuncionariosPage() {
 
   const filtered = funcionarios.filter((f) => {
     const matchSearch =
+      f.id.toString().includes(search) ||
       f.nome.toLowerCase().includes(search.toLowerCase()) ||
       f.cpfCnpj.includes(search) ||
       (f.nomeCargo ?? '').toLowerCase().includes(search.toLowerCase()) ||
@@ -68,12 +71,15 @@ export default function FuncionariosPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await FuncionarioService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o funcionário. Tente novamente.'
+        : 'Não foi possível excluir o funcionário. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -103,7 +109,7 @@ export default function FuncionariosPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome, CPF, cargo ou cidade..."
+              placeholder="Buscar por ID, nome, CPF, cargo ou cidade..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -176,7 +182,7 @@ export default function FuncionariosPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(f.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(f.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -219,6 +225,7 @@ export default function FuncionariosPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este funcionário? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

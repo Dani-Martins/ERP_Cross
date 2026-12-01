@@ -46,6 +46,9 @@ public class CidadeService
         var cidade = await _repository.GetByIdAsync(id);
         if (cidade == null) return false;
 
+        if (!dto.Ativo)
+            await ValidarExclusaoAsync(id);
+
         if (await _repository.NomeExistsAsync(dto.NomeCidade, dto.IdEstado, excludeId: id))
             throw new InvalidOperationException($"Já existe uma cidade '{dto.NomeCidade}' cadastrada para este estado.");
 
@@ -59,7 +62,14 @@ public class CidadeService
 
     public async Task<bool> DeleteAsync(int id)
     {
+        await ValidarExclusaoAsync(id);
         return await _repository.DeleteAsync(id);
+    }
+
+    private async Task ValidarExclusaoAsync(int id)
+    {
+        if (await _repository.PossuiVinculosAtivosAsync(id))
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta cidade: existem clientes, fornecedores, funcionários ou transportadoras ativos vinculados. Exclua ou desvincule esses cadastros primeiro.");
     }
 }
 

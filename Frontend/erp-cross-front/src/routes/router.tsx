@@ -58,6 +58,10 @@ import TransportadoraViewPage from '../pages/TransportadoraViewPage';
 import VeiculoPage from '../pages/VeiculoPage';
 import VeiculoFormPage from '../pages/VeiculoFormPage';
 import VeiculoViewPage from '../pages/VeiculoViewPage';
+import PlanoPage from '../pages/PlanoPage';
+import PlanoFormPage from '../pages/PlanoFormPage';
+import PlanoViewPage from '../pages/PlanoViewPage';
+import MatriculasPage from '../pages/MatriculasPage';
 
 
 const router = createBrowserRouter([
@@ -66,6 +70,11 @@ const router = createBrowserRouter([
     element: <MainLayout />,
     children: [
       { index: true, element: <Dashboard /> },
+      { path: 'planos', element: <PlanoPage /> },
+      { path: 'planos/novo', element: <PlanoFormPage /> },
+      { path: 'planos/editar/:id', element: <PlanoFormPage /> },
+      { path: 'planos/visualizar/:id', element: <PlanoViewPage /> },
+      { path: 'matriculas', element: <MatriculasPage /> },
       { path: 'paises', element: <PaisesPage /> },
       { path: 'paises/novo', element: <PaisFormPage /> },
       { path: 'paises/editar/:id', element: <PaisFormPage /> },

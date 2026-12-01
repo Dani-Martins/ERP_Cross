@@ -37,7 +37,7 @@ export default function CategoriaLookupModal({ onSelect, onClose, zBase = 1000 }
   return (
     <>
       <div className="modal-overlay" style={{ zIndex: zBase }} onClick={onClose}>
-      <div className="modal modal-lookup" onClick={e => e.stopPropagation()}>
+      <div className="modal modal-lookup modal-classificacao-lookup" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Selecionar Categoria</h2>
           <button className="modal-close" onClick={onClose}><X size={18} /></button>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, X, MapPin, Eye } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { CidadeService } from '../services/cidadeService';
 import type { CidadeView } from '../types/entities';
 import CidadeFormPage from './CidadeFormPage';
@@ -18,6 +19,7 @@ export default function CidadesPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,6 +44,7 @@ export default function CidadesPage() {
 
   const filtered = cidades.filter((c) => {
     const matchSearch =
+      c.id.toString().includes(search) ||
       c.nomeCidade.toLowerCase().includes(search.toLowerCase()) ||
       c.ddd.includes(search) ||
       (c.nomeEstado ?? '').toLowerCase().includes(search.toLowerCase());
@@ -54,12 +57,15 @@ export default function CidadesPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await CidadeService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a cidade. Tente novamente.'
+        : 'Não foi possível excluir a cidade. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -90,7 +96,7 @@ export default function CidadesPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome, DDD ou estado..."
+              placeholder="Buscar por ID, nome, DDD ou estado..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -155,7 +161,7 @@ export default function CidadesPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(c.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(c.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -198,6 +204,7 @@ export default function CidadesPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta cidade? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>
