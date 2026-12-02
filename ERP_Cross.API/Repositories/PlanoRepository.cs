@@ -44,9 +44,9 @@ public class PlanoRepository
         => await _connection.ExecuteScalarAsync<bool>(@"
             SELECT EXISTS (
                 SELECT 1 FROM matriculas m
-                INNER JOIN notavenda n ON n.Id = m.NotaVendaId
-                WHERE m.PlanoId = @Id AND n.Ativo = 1
-                  AND UPPER(COALESCE(n.Status, '')) <> 'CANCELADO'
+                LEFT JOIN notavenda n ON n.Id = m.NotaVendaId
+                WHERE m.PlanoId = @Id AND (m.NotaVendaId IS NULL
+                  OR (n.Ativo = 1 AND UPPER(COALESCE(n.Status, '')) <> 'CANCELADO'))
             )", new { Id = id }, transaction);
 
     public async Task<bool> DeleteAsync(int id, IDbTransaction? transaction = null)

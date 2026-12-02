@@ -456,6 +456,14 @@
   max-width: 600px;
 }
 
+.modal.modal-matricula {
+  max-width: 650px;
+}
+
+.modal-matricula .produto-classificacao-value-field > input {
+  max-width: none;
+}
+
 .modal.modal-cadastro-plano {
   max-width: 520px;
 }
@@ -745,6 +753,12 @@
 
 .form-row.plano-fields-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.form-group.matricula-data-field input {
+  width: 166px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .form-row.plano-cadastro-row {
@@ -1144,6 +1158,14 @@
   .produto-identificacao-row,
   .produto-classificacao-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal-matricula .form-row.produto-classificacao-row {
+    flex-wrap: wrap;
+  }
+
+  .modal-matricula .form-row.produto-classificacao-row > .form-group.produto-classificacao-value-field {
+    flex: 1 0 100%;
   }
 }
 

@@ -4,9 +4,10 @@ namespace ERP_Cross.API.Entities;
 public class ContaReceber
 {
     public long Id { get; set; }
-    public string NumeroNota { get; set; } = string.Empty;
-    public string Modelo { get; set; } = string.Empty;
-    public string Serie { get; set; } = string.Empty;
+    public string? NumeroNota { get; set; }
+    public string? Modelo { get; set; }
+    public string? Serie { get; set; }
+    public int? MatriculaId { get; set; }
     public int ClienteId { get; set; }
     public int NumParcela { get; set; }
     public decimal ValorParcela { get; set; }

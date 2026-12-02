@@ -21,6 +21,10 @@ function hojeLocal() {
   return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().substring(0, 10);
 }
 
+function chaveConta(c: ContaReceberView) {
+  return c.matriculaId != null ? `matricula:${c.matriculaId}` : `nota:${c.numeroNota}|${c.modelo}|${c.serie}|${c.clienteId}`;
+}
+
 export default function ContasReceberPage() {
   const [contas, setContas] = useState<ContaReceberView[]>([]);
   const [busca, setBusca] = useState('');
@@ -69,13 +73,15 @@ export default function ContasReceberPage() {
       filterStatus === 'cancelados' ? c.status === 'CANCELADO' :
       c.status !== 'PAGO' && c.status !== 'RECEBIDO' && c.status !== 'CANCELADO';
     const matchBusca = !busca ||
+      c.id.toString().includes(busca) ||
+      (c.matriculaId != null && c.matriculaId.toString().includes(busca)) ||
       (c.nomeCliente ?? '').toLowerCase().includes(busca.toLowerCase()) ||
-      c.numeroNota.toLowerCase().includes(busca.toLowerCase());
+      (c.numeroNota ?? '').toLowerCase().includes(busca.toLowerCase());
     return matchStatus && matchBusca;
   });
 
   const totaisParcelasPorNota = contas.reduce((totais, conta) => {
-    const chave = `${conta.numeroNota}|${conta.modelo}|${conta.serie}|${conta.clienteId}`;
+    const chave = chaveConta(conta);
     totais.set(chave, (totais.get(chave) ?? 0) + 1);
     return totais;
   }, new Map<string, number>());
@@ -118,7 +124,7 @@ export default function ContasReceberPage() {
               <Search size={15} className="search-icon" />
               <input
                 type="text"
-                placeholder="Buscar por cliente ou nº nota..."
+                placeholder="Buscar por ID, matrícula, cliente ou nº nota..."
                 value={busca}
                 onChange={e => setBusca(e.target.value)}
               />
@@ -156,13 +162,13 @@ export default function ContasReceberPage() {
               <tbody>
                 {filtradas.map(c => {
                   const encerrada = c.status === 'PAGO' || c.status === 'RECEBIDO' || c.status === 'CANCELADO';
-                  const chaveNota = `${c.numeroNota}|${c.modelo}|${c.serie}|${c.clienteId}`;
+                  const chaveNota = chaveConta(c);
                   const totalParcelas = totaisParcelasPorNota.get(chaveNota) ?? c.numParcela;
                   return (
                   <tr key={c.id} className={c.status === 'CANCELADO' ? 'conta-parcela-cancelada' : c.status === 'PAGO' || c.status === 'RECEBIDO' ? 'conta-parcela-paga' : undefined}>
-                    <td>{c.modelo}</td>
-                    <td>{c.serie}</td>
-                    <td>{c.numeroNota}</td>
+                    <td>{c.matriculaId != null ? '00' : c.modelo ?? '—'}</td>
+                    <td>{c.matriculaId != null ? '00' : c.serie ?? '—'}</td>
+                    <td>{c.matriculaId != null ? `Matrícula ${c.matriculaId}` : c.numeroNota}</td>
                     <td>{c.nomeCliente ?? '—'}</td>
                     <td style={{ textAlign: 'center' }}>{c.numParcela}/{totalParcelas}</td>
                     <td><strong>{fmtMoeda(c.valorParcela)}</strong></td>
@@ -198,8 +204,9 @@ export default function ContasReceberPage() {
               <button className="modal-close" onClick={() => setPaymentAction(null)}><X size={20} /></button>
             </div>
             <div className="modal-body">
-              <p>Confirmar o recebimento irreversível da parcela {paymentAction.numParcela} da nota {paymentAction.numeroNota}?</p>
+              <p>Confirmar o recebimento irreversível da parcela {paymentAction.numParcela} {paymentAction.matriculaId != null ? `da matrícula ${paymentAction.matriculaId}` : `da nota ${paymentAction.numeroNota}`}?</p>
               <p>A data de recebimento será registrada automaticamente como hoje.</p>
+              {paymentAction.matriculaId != null && <p>Em caso de atraso, o desconto de pontualidade é retirado e são aplicados multa e juros proporcionais aos dias de atraso.</p>}
               {paymentError && <p className="form-error">{paymentError}</p>}
             </div>
             <div className="modal-footer">

@@ -41,10 +41,12 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
         const notaSelecionada = resConta.data;
         setConta(notaSelecionada);
         const parcelasDaNota = resTodas.data
-          .filter(parcela => parcela.numeroNota === notaSelecionada.numeroNota
-            && parcela.modelo === notaSelecionada.modelo
-            && parcela.serie === notaSelecionada.serie
-            && parcela.clienteId === notaSelecionada.clienteId)
+          .filter(parcela => notaSelecionada.matriculaId != null
+            ? parcela.matriculaId === notaSelecionada.matriculaId
+            : parcela.matriculaId == null && parcela.numeroNota === notaSelecionada.numeroNota
+              && parcela.modelo === notaSelecionada.modelo
+              && parcela.serie === notaSelecionada.serie
+              && parcela.clienteId === notaSelecionada.clienteId)
           .sort((a, b) => a.numParcela - b.numParcela || a.id - b.id);
         setParcelas(parcelasDaNota.length > 0 ? parcelasDaNota : [notaSelecionada]);
       })
@@ -74,7 +76,7 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
           <TrendingUp size={24} className="page-title-icon" />
           <h1 className="page-title">Visualizar Conta a Receber</h1>
         </div>
-        {(!onClose || contaEditavel) && (
+        {conta.matriculaId == null && (!onClose || contaEditavel) && (
           <button className="btn-secondary" onClick={() => onEdit ? onEdit(conta.id) : navigate(`/contas-receber/editar/${conta.id}`)}>
             <Pencil size={16} /> Editar
           </button>
@@ -100,16 +102,16 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
             </div>
             <div className="form-row">
               <div className="view-group">
-                <span className="view-label">Número da Nota</span>
-                <span className="view-value">{conta.numeroNota}</span>
+                <span className="view-label">{conta.matriculaId != null ? 'Origem' : 'Número da Nota'}</span>
+                <span className="view-value">{conta.matriculaId != null ? `Matrícula ${conta.matriculaId}` : conta.numeroNota}</span>
               </div>
               <div className="view-group">
                 <span className="view-label">Modelo</span>
-                <span className="view-value">{conta.modelo || '—'}</span>
+                <span className="view-value">{conta.matriculaId != null ? '00' : conta.modelo || '—'}</span>
               </div>
               <div className="view-group">
                 <span className="view-label">Série</span>
-                <span className="view-value">{conta.serie || '—'}</span>
+                <span className="view-value">{conta.matriculaId != null ? '00' : conta.serie || '—'}</span>
               </div>
             </div>
             <div className="form-row">
@@ -209,7 +211,7 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
           </div>
 
           <div className="form-page-footer">
-            {onClose && contaEditavel && (
+            {onClose && conta.matriculaId == null && contaEditavel && (
               <button className="btn-primary" onClick={() => onEdit ? onEdit(conta.id) : navigate(`/contas-receber/editar/${conta.id}`)}>
                 Editar
               </button>

@@ -4,7 +4,7 @@ namespace ERP_Cross.API.Entities;
 public class Matricula
 {
     public int Id { get; set; }
-    public long NotaVendaId { get; set; }
+    public long? NotaVendaId { get; set; }
     public int PlanoId { get; set; }
     public string NomePlano { get; set; } = string.Empty;
     public int DuracaoMeses { get; set; }
@@ -19,7 +19,7 @@ public class Matricula
     public string Serie { get; set; } = string.Empty;
     public string? StatusNota { get; set; }
     public bool NotaAtiva { get; set; }
-    public string Situacao => !NotaAtiva || string.Equals(StatusNota, "CANCELADO", StringComparison.OrdinalIgnoreCase)
+    public string Situacao => NotaVendaId.HasValue && (!NotaAtiva || string.Equals(StatusNota, "CANCELADO", StringComparison.OrdinalIgnoreCase))
         ? "Cancelada"
         : DataInicio.Date > DateTime.Today ? "Programada"
         : DataFim.Date < DateTime.Today ? "Encerrada" : "Vigente";

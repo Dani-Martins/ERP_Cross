@@ -11,7 +11,7 @@ public class ContaReceberRepository
     public ContaReceberRepository(IDbConnection db) { _db = db; }
 
     private const string SelectColumns =
-        "cr.Id, cr.NumeroNota, cr.Modelo, cr.Serie, cr.ClienteId, cr.NumParcela, cr.ValorParcela, " +
+        "cr.Id, cr.NumeroNota, cr.Modelo, cr.Serie, cr.MatriculaId, cr.ClienteId, cr.NumParcela, cr.ValorParcela, " +
         "cr.DataEmissao, cr.DataVencimento, cr.DataRecebimento, cr.DataCancelamento, cr.ValorRecebido, cr.Juros, cr.Multa, cr.Desconto, " +
         "cr.Status, cr.Ativo, cr.FormaPagamentoId, cr.Observacao, cr.CriadoEm, cr.AtualizadoEm, " +
         "cl.Nome AS NomeCliente, fp.NomeFormaPagamento";
@@ -63,10 +63,10 @@ public class ContaReceberRepository
 
     public async Task<long> InsertAsync(ContaReceber c, IDbTransaction? transaction = null)
         => await _db.ExecuteScalarAsync<long>(
-            @"INSERT INTO ContaReceber (NumeroNota, Modelo, Serie, ClienteId, NumParcela, ValorParcela,
+            @"INSERT INTO ContaReceber (NumeroNota, Modelo, Serie, MatriculaId, ClienteId, NumParcela, ValorParcela,
               DataEmissao, DataVencimento, DataRecebimento, ValorRecebido, Juros, Multa, Desconto,
               Status, Ativo, FormaPagamentoId, Observacao, CriadoEm)
-              VALUES (@NumeroNota, @Modelo, @Serie, @ClienteId, @NumParcela, @ValorParcela,
+              VALUES (@NumeroNota, @Modelo, @Serie, @MatriculaId, @ClienteId, @NumParcela, @ValorParcela,
               @DataEmissao, @DataVencimento, @DataRecebimento, @ValorRecebido, @Juros, @Multa, @Desconto,
               @Status, @Ativo, @FormaPagamentoId, @Observacao, NOW());
               SELECT LAST_INSERT_ID();", c, transaction);
@@ -150,7 +150,12 @@ public class ContaReceberRepository
         const string sql = @"
             UPDATE ContaReceber
             SET Status = 'PAGO', DataRecebimento = @DataRecebimento,
-                ValorRecebido = ValorParcela, AtualizadoEm = NOW()
+                ValorRecebido = CASE
+                    WHEN MatriculaId IS NOT NULL AND DATE(@DataRecebimento) > DATE(DataVencimento)
+                    THEN ROUND((CASE WHEN Desconto < 100 THEN ValorParcela / (1 - Desconto / 100) ELSE ValorParcela END)
+                        * (1 + Multa / 100 + Juros / 100 * DATEDIFF(@DataRecebimento, DataVencimento) / 30), 2)
+                    ELSE ValorParcela END,
+                AtualizadoEm = NOW()
             WHERE Id IN @Ids AND Status NOT IN ('PAGO','CANCELADO')";
         return await _db.ExecuteAsync(sql, new { Ids = ids, DataRecebimento = dataRecebimento });
     }

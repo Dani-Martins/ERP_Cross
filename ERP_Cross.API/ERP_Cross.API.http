@@ -39,11 +39,23 @@ Content-Type: application/json
 ### Inativar plano de teste
 DELETE {{ERP_Cross.API_HostAddress}}/api/Plano/{{planoId}}
 
-### Listar matriculas geradas por notas de venda
+### Listar matriculas
 GET {{ERP_Cross.API_HostAddress}}/api/Matricula
 
 ### Consultar matricula de teste
 GET {{ERP_Cross.API_HostAddress}}/api/Matricula/{{matriculaId}}
+
+### Cadastro manual: use cliente, plano e condicao de pagamento ativos de teste.
+### As parcelas sao geradas a partir da data de cadastro e da condicao.
+POST {{ERP_Cross.API_HostAddress}}/api/Matricula
+Content-Type: application/json
+
+{
+  "clienteId": 1,
+  "planoId": 1,
+  "condicaoPagamentoId": 1,
+  "dataInicio": "2026-12-01"
+}
 
 # Para vender um plano, inclua planoId e valorPlano na criacao da nota de venda.
 # A matricula e criada automaticamente e nao movimenta estoque.

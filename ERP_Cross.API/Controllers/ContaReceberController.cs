@@ -78,10 +78,16 @@ public class ContaReceberController(ContaReceberService service) : ControllerBas
 
     [HttpPut("{id:long}")]
     public async Task<IActionResult> Update(long id, UpdateContaReceberDto dto)
-        => await _service.UpdateAsync(id, dto) ? NoContent() : NotFound();
+    {
+        try { return await _service.UpdateAsync(id, dto) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
 
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
-        => await _service.DeleteAsync(id) ? NoContent() : NotFound();
+    {
+        try { return await _service.DeleteAsync(id) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
 }
 

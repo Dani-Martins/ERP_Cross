@@ -70,7 +70,8 @@ public class ClienteRepository
         const string sql = @"
             SELECT EXISTS(SELECT 1 FROM NotaVenda WHERE ClienteId = @Id AND Ativo = 1)
                 OR EXISTS(SELECT 1 FROM NotaVendaProduto WHERE ClienteId = @Id AND Ativo = 1)
-                OR EXISTS(SELECT 1 FROM ContaReceber WHERE ClienteId = @Id AND Ativo = 1)";
+                OR EXISTS(SELECT 1 FROM ContaReceber WHERE ClienteId = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM matriculas WHERE ClienteId = @Id AND NotaVendaId IS NULL)";
         return await _connection.ExecuteScalarAsync<bool>(sql, new { Id = id });
     }
 

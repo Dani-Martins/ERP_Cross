@@ -295,7 +295,7 @@ export type PlanoUpdate = PlanoCreate;
 // ── Matrícula ─────────────────────────────────────────────────────────────────
 export interface MatriculaView {
   id: number;
-  notaVendaId: number;
+  notaVendaId: number | null;
   planoId: number;
   nomePlano: string;
   duracaoMeses: number;
@@ -374,9 +374,10 @@ export type ParcelaCondicaoPagamentoUpdate = ParcelaCondicaoPagamentoCreate;
 // ── Conta a Receber ───────────────────────────────────────────────────────────
 export interface ContaReceberView {
   id: number;
-  numeroNota: string;
-  modelo: string;
-  serie: string;
+  numeroNota: string | null;
+  modelo: string | null;
+  serie: string | null;
+  matriculaId: number | null;
   clienteId: number;
   nomeCliente?: string;
   numParcela: number;

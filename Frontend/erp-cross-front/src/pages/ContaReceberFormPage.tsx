@@ -80,7 +80,7 @@ export default function ContaReceberFormPage({ contaId, onClose }: { contaId?: n
         ContaReceberService.getById(Number(id)).then(r => {
           const c = r.data;
           setForm({
-            numeroNota: c.numeroNota, modelo: c.modelo, serie: c.serie,
+            numeroNota: c.numeroNota ?? '', modelo: c.modelo ?? '', serie: c.serie ?? '',
             clienteId: c.clienteId, numParcela: c.numParcela, valorParcela: c.valorParcela,
             dataEmissao: isoDate(c.dataEmissao), dataVencimento: isoDate(c.dataVencimento),
             dataRecebimento: c.dataRecebimento ? isoDate(c.dataRecebimento) : undefined,

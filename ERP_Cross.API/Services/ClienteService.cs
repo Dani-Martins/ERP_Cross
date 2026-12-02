@@ -65,7 +65,7 @@ public class ClienteService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar este cliente: existem vendas ou contas a receber ativas vinculadas. Exclua ou desvincule esses cadastros primeiro.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar este cliente: existem vendas, matrículas manuais ou contas a receber ativas vinculadas.");
     }
 }
 

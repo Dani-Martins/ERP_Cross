@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Eye, Search, X } from 'lucide-react';
+import { ClipboardList, Eye, Plus, Search, X } from 'lucide-react';
 import { MatriculaService } from '../services/matriculaService';
 import type { MatriculaView } from '../types/entities';
 import { formatDate } from '../utils/formatting';
+import MatriculaFormPage from './MatriculaFormPage';
 import './PaisesPage.css';
 
 export default function MatriculasPage() {
@@ -12,6 +13,7 @@ export default function MatriculasPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('Todas');
   const [selected, setSelected] = useState<MatriculaView | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
 
   function load() {
     setLoading(true);
@@ -39,6 +41,7 @@ export default function MatriculasPage() {
           <div className="search-box"><Search size={16} className="search-icon" /><input placeholder="Buscar por ID, cliente ou plano..." value={search} onChange={e => setSearch(e.target.value)} />
             {search && <button className="search-clear" onClick={() => setSearch('')} aria-label="Limpar pesquisa"><X size={14} /></button>}
           </div>
+          <button className="btn-primary" onClick={() => setShowCreate(true)}><Plus size={16} /> Nova Matrícula</button>
         </div>
       </div>
       <div className="table-card">
@@ -73,11 +76,17 @@ export default function MatriculasPage() {
                 <div className="view-group"><span className="view-label">Último dia</span><span className="view-value">{formatDate(selected.dataFim)}</span></div>
               </div>
               <div className="view-group"><span className="view-label">Situação</span><span className="view-value">{selected.situacao}</span></div>
-              <div className="view-group"><span className="view-label">Nota de venda</span><span className="view-value">Nº {selected.numeroNota} / Modelo {selected.modelo} / Série {selected.serie}</span></div>
+              <div className="view-group"><span className="view-label">Origem</span><span className="view-value">{selected.notaVendaId == null ? 'Cadastro manual' : `Nota nº ${selected.numeroNota} / Modelo ${selected.modelo} / Série ${selected.serie}`}</span></div>
               <div className="view-group"><span className="view-label">Criado em</span><span className="view-value">{formatDate(selected.dataCriacao)}</span></div>
             </div>
             <div className="form-page-footer"><button className="btn-secondary" onClick={() => setSelected(null)}>Fechar</button></div>
           </div></div></div></div>
+        </div>
+      </div>}
+      {showCreate && <div className="modal-overlay">
+        <div className="modal modal-form-page modal-matricula" role="dialog" aria-modal="true">
+          <div className="modal-header"><h2>Nova Matrícula</h2><button className="modal-close" aria-label="Fechar" onClick={() => setShowCreate(false)}><X size={18} /></button></div>
+          <div className="account-page-modal-body"><MatriculaFormPage onClose={() => { setShowCreate(false); load(); }} /></div>
         </div>
       </div>}
     </div>

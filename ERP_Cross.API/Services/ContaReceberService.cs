@@ -98,6 +98,8 @@ public class ContaReceberService
     {
         var c = await _repository.GetByIdAsync(id);
         if (c == null) return false;
+        if (c.MatriculaId.HasValue)
+            throw new InvalidOperationException("Não é possível alterar uma parcela gerada por matrícula manual.");
         if (c.Status == "PAGO" || c.Status == "RECEBIDO" || c.Status == "CANCELADO") return false;
 
         c.NumeroNota = dto.NumeroNota; c.Modelo = dto.Modelo; c.Serie = dto.Serie; c.ClienteId = dto.ClienteId;
@@ -113,6 +115,8 @@ public class ContaReceberService
     public async Task<bool> DeleteAsync(long id)
     {
         var conta = await _repository.GetByIdAsync(id);
+        if (conta?.MatriculaId != null)
+            throw new InvalidOperationException("Não é possível excluir uma parcela gerada por matrícula manual.");
         if (conta == null || conta.Status == "PAGO" || conta.Status == "RECEBIDO" || conta.Status == "CANCELADO") return false;
         return await _repository.DeleteAsync(id);
     }
@@ -123,14 +127,17 @@ public class ContaReceberService
         if (conta == null || !conta.Ativo || conta.Status == "PAGO" || conta.Status == "RECEBIDO" || conta.Status == "CANCELADO")
             return false;
 
-        var valorRecebido = CalcularValorRecebido(conta.ValorParcela, conta.DataVencimento, dataRecebimento, conta.Juros, conta.Multa, conta.Desconto);
+        var valorRecebido = CalcularValorRecebido(conta.ValorParcela, conta.DataVencimento, dataRecebimento, conta.Juros, conta.Multa, conta.Desconto, conta.MatriculaId.HasValue);
         return await _repository.RegistrarRecebimentoAsync(id, dataRecebimento, valorRecebido);
     }
 
-    private static decimal CalcularValorRecebido(decimal valor, DateTime vencimento, DateTime recebimento, decimal juros, decimal multa, decimal desconto)
+    private static decimal CalcularValorRecebido(decimal valor, DateTime vencimento, DateTime recebimento, decimal juros, decimal multa, decimal desconto, bool jurosProporcionais = false)
     {
-        if ((recebimento.Date - vencimento.Date).Days <= 0) return valor;
+        var diasAtraso = (recebimento.Date - vencimento.Date).Days;
+        if (diasAtraso <= 0) return valor;
         var semDesconto = desconto < 100 ? valor / (1 - desconto / 100m) : valor;
+        if (jurosProporcionais)
+            return Math.Round(semDesconto * (1 + multa / 100m + juros / 100m * diasAtraso / 30m), 2, MidpointRounding.AwayFromZero);
         return Math.Round(semDesconto * (1 + multa / 100m), 2);
     }
 
