@@ -3,6 +3,7 @@ using ERP_Cross.API.Entities;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace ERP_Cross.API.Controllers;
 
@@ -35,6 +36,10 @@ public class CidadeController(CidadeService service) : ControllerBase
         {
             return Conflict(new { message = ex.Message });
         }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_cidades_estado_nome"))
+        {
+            return Conflict(new { message = "Já existe uma cidade com este nome cadastrada para este estado." });
+        }
     }
 
     [HttpPut("{id:int}")]
@@ -47,6 +52,10 @@ public class CidadeController(CidadeService service) : ControllerBase
         catch (InvalidOperationException ex)
         {
             return Conflict(new { message = ex.Message });
+        }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_cidades_estado_nome"))
+        {
+            return Conflict(new { message = "Já existe uma cidade com este nome cadastrada para este estado." });
         }
     }
 

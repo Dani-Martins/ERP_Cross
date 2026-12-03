@@ -37,14 +37,14 @@ public class EstadoRepository
 
     public async Task<bool> UfExistsAsync(string uf, int idPais, int? excludeId = null)
     {
-        const string sql = "SELECT COUNT(1) FROM Estados WHERE Uf = @Uf AND IdPais = @IdPais AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
+        const string sql = "SELECT COUNT(1) FROM Estados WHERE TRIM(Uf) = @Uf AND IdPais = @IdPais AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
         var count = await _connection.ExecuteScalarAsync<int>(sql, new { Uf = uf, IdPais = idPais, ExcludeId = excludeId });
         return count > 0;
     }
 
     public async Task<bool> NomeExistsAsync(string nomeEstado, int idPais, int? excludeId = null)
     {
-        const string sql = "SELECT COUNT(1) FROM Estados WHERE NomeEstado = @NomeEstado AND IdPais = @IdPais AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
+        const string sql = "SELECT COUNT(1) FROM Estados WHERE TRIM(NomeEstado) = @NomeEstado AND IdPais = @IdPais AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
         var count = await _connection.ExecuteScalarAsync<int>(sql, new { NomeEstado = nomeEstado, IdPais = idPais, ExcludeId = excludeId });
         return count > 0;
     }

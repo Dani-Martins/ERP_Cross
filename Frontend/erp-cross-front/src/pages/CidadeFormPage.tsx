@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MapPin, Search } from 'lucide-react';
 import type { AxiosError } from 'axios';
@@ -9,9 +10,11 @@ import './PaisesPage.css';
 
 const EMPTY_FORM: CidadeCreate = { nomeCidade: '', ddd: '', idEstado: 0, ativo: true };
 
-export default function CidadeFormPage({ cidadeId, onClose }: { cidadeId?: number; onClose?: () => void } = {}) {
+export default function CidadeFormPage({ cidadeId, onClose, onCreated, lookupZBase = 1001 }: {
+  cidadeId?: number; onClose?: () => void; onCreated?: (id: number, nome: string) => void; lookupZBase?: number;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = cidadeId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : cidadeId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -57,7 +60,11 @@ export default function CidadeFormPage({ cidadeId, onClose }: { cidadeId?: numbe
       if (isEdit) {
         await CidadeService.update(Number(id), form);
       } else {
-        await CidadeService.create(form);
+        const res = await CidadeService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomeCidade);
+          return;
+        }
       }
       if (onClose) onClose();
       else navigate('/cidades');
@@ -184,9 +191,9 @@ export default function CidadeFormPage({ cidadeId, onClose }: { cidadeId?: numbe
         </form>
       </div>
     </div>
-    {showEstadoModal && (
+    {showEstadoModal && createPortal(
       <EstadoLookupModal
-        zBase={1001}
+        zBase={lookupZBase}
         onSelect={(estadoId, estadoNome) => {
           setForm(prev => ({ ...prev, idEstado: estadoId }));
           setNomeEstado(estadoNome);
@@ -194,7 +201,7 @@ export default function CidadeFormPage({ cidadeId, onClose }: { cidadeId?: numbe
         }}
         onClose={() => setShowEstadoModal(false)}
       />
-    )}
+    , document.body)}
     </>
   );
 }

@@ -3,6 +3,7 @@ using ERP_Cross.API.Entities;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace ERP_Cross.API.Controllers;
 
@@ -26,8 +27,10 @@ public class CargoController(CargoService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<CargoView>> Create([FromBody] CreateCargoDto dto)
     {
-        var cargo = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = cargo.Id }, cargo);
+        try { var cargo = await _service.CreateAsync(dto); return CreatedAtAction(nameof(GetById), new { id = cargo.Id }, cargo); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_cargos_nome_setor"))
+        { return Conflict(new { message = "Já existe um cargo com este nome no mesmo setor." }); }
     }
 
     [HttpPut("{id:int}")]
@@ -35,6 +38,8 @@ public class CargoController(CargoService service) : ControllerBase
     {
         try { return await _service.UpdateAsync(id, dto) ? NoContent() : NotFound(); }
         catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_cargos_nome_setor"))
+        { return Conflict(new { message = "Já existe um cargo com este nome no mesmo setor." }); }
     }
 
     [HttpDelete("{id:int}")]

@@ -3,6 +3,7 @@ using ERP_Cross.API.Entities;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace ERP_Cross.API.Controllers;
 
@@ -26,8 +27,10 @@ public class FornecedorController(FornecedorService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<FornecedorView>> Create(CreateFornecedorDto dto)
     {
-        var item = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        try { var item = await _service.CreateAsync(dto); return CreatedAtAction(nameof(GetById), new { id = item.Id }, item); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_fornecedores_cpfcnpj_normalizado"))
+        { return Conflict(new { message = "Já existe um fornecedor cadastrado com este CPF/CNPJ." }); }
     }
 
     [HttpPut("{id:int}")]
@@ -35,6 +38,8 @@ public class FornecedorController(FornecedorService service) : ControllerBase
     {
         try { return await _service.UpdateAsync(id, dto) ? NoContent() : NotFound(); }
         catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_fornecedores_cpfcnpj_normalizado"))
+        { return Conflict(new { message = "Já existe um fornecedor cadastrado com este CPF/CNPJ." }); }
     }
 
     [HttpDelete("{id:int}")]

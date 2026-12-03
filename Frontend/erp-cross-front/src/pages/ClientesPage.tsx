@@ -5,20 +5,8 @@ import { ClienteService } from '../services/clienteService';
 import type { ClienteView } from '../types/entities';
 import ClienteFormPage from './ClienteFormPage';
 import ClienteViewPage from './ClienteViewPage';
+import { maskDoc } from '../utils/formatting';
 import './PaisesPage.css';
-
-/** Mascara CPF → ***.456.789-** | CNPJ → 12.345.678/****-** */
-function maskDoc(doc: string, pf: boolean): string {
-  const d = doc.replace(/\D/g, '');
-  if (pf && d.length === 11) {
-    return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
-  }
-  if (!pf && d.length === 14) {
-    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/****-**`;
-  }
-  // fallback: apenas oculta o meio
-  return doc.slice(0, 3) + '***' + doc.slice(-2);
-}
 
 export default function ClientesPage() {
   const [all, setAll] = useState<ClienteView[]>([]);

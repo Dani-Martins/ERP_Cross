@@ -50,7 +50,8 @@ public class NotaVendaController(NotaVendaService service) : ControllerBase
     {
         var erroData = ValidarDataEmissao(dto.DataEmissao);
         if (erroData != null) return BadRequest(erroData);
-        return await _service.UpdateAsync(numeroNota, modelo, serie, clienteId, dto) ? NoContent() : NotFound();
+        try { return await _service.UpdateAsync(numeroNota, modelo, serie, clienteId, dto) ? NoContent() : NotFound(); }
+        catch (ConflitoCadastroException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPost("{numeroNota}/{modelo}/{serie}/{clienteId:int}/cancelar-conta")]

@@ -15,13 +15,14 @@ public class ProdutoService
 
     public async Task<Produto> CreateAsync(CreateProdutoDto dto)
     {
-        if (!string.IsNullOrWhiteSpace(dto.CodigoBarras) && await _repository.CodigoBarrasExistsAsync(dto.CodigoBarras))
-            throw new ArgumentException($"Já existe um produto cadastrado com o código de barras '{dto.CodigoBarras}'.");
+        var codigoBarras = dto.CodigoBarras?.Trim();
+        if (!string.IsNullOrEmpty(codigoBarras) && await _repository.CodigoBarrasExistsAsync(codigoBarras))
+            throw new InvalidOperationException($"Já existe um produto cadastrado com o código de barras '{codigoBarras}'.");
 
         var p = new Produto
         {
             NomeProduto = dto.NomeProduto, Referencia = dto.Referencia, UnidadeId = dto.UnidadeId, MarcaId = dto.MarcaId,
-            CategoriaId = dto.CategoriaId, Descricao = dto.Descricao, CodigoBarras = dto.CodigoBarras,
+            CategoriaId = dto.CategoriaId, Descricao = dto.Descricao, CodigoBarras = codigoBarras,
             CustoCompra = 0,
             PrecoVenda = dto.PrecoVenda,
             LucroPercentual = dto.LucroPercentual,
@@ -39,11 +40,12 @@ public class ProdutoService
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        if (!string.IsNullOrWhiteSpace(dto.CodigoBarras) && await _repository.CodigoBarrasExistsAsync(dto.CodigoBarras, excludeId: id))
-            throw new ArgumentException($"Já existe outro produto cadastrado com o código de barras '{dto.CodigoBarras}'.");
+        var codigoBarras = dto.CodigoBarras?.Trim();
+        if (!string.IsNullOrEmpty(codigoBarras) && await _repository.CodigoBarrasExistsAsync(codigoBarras, excludeId: id))
+            throw new InvalidOperationException($"Já existe outro produto cadastrado com o código de barras '{codigoBarras}'.");
 
         p.NomeProduto = dto.NomeProduto; p.Referencia = dto.Referencia; p.UnidadeId = dto.UnidadeId; p.MarcaId = dto.MarcaId;
-        p.CategoriaId = dto.CategoriaId; p.Descricao = dto.Descricao; p.CodigoBarras = dto.CodigoBarras;
+        p.CategoriaId = dto.CategoriaId; p.Descricao = dto.Descricao; p.CodigoBarras = codigoBarras;
         p.LucroPercentual = dto.LucroPercentual;
         p.PrecoVenda = dto.PrecoVenda;
         p.Ativo = dto.Ativo;

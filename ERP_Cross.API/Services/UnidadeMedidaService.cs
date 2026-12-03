@@ -19,10 +19,13 @@ public class UnidadeMedidaService
 
     public async Task<UnidadeMedida> CreateAsync(CreateUnidadeMedidaDto dto)
     {
+        var nome = dto.NomeUnidade.Trim();
+        var sigla = dto.Sigla?.Trim();
+        await ValidarDuplicidadeAsync(nome, sigla);
         var unidade = new UnidadeMedida
         {
-            NomeUnidade = dto.NomeUnidade,
-            Sigla = dto.Sigla,
+            NomeUnidade = nome,
+            Sigla = sigla,
             Ativo = dto.Ativo
         };
         unidade.Id = await _repository.InsertAsync(unidade);
@@ -37,8 +40,11 @@ public class UnidadeMedidaService
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        unidade.NomeUnidade = dto.NomeUnidade;
-        unidade.Sigla = dto.Sigla;
+        var nome = dto.NomeUnidade.Trim();
+        var sigla = dto.Sigla?.Trim();
+        await ValidarDuplicidadeAsync(nome, sigla, id);
+        unidade.NomeUnidade = nome;
+        unidade.Sigla = sigla;
         unidade.Ativo = dto.Ativo;
 
         return await _repository.UpdateAsync(unidade);
@@ -54,6 +60,14 @@ public class UnidadeMedidaService
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
             throw new InvalidOperationException("Não é possível excluir ou inativar esta unidade de medida: existem produtos ou itens ativos de compra ou venda vinculados.");
+    }
+
+    private async Task ValidarDuplicidadeAsync(string nome, string? sigla, int? excludeId = null)
+    {
+        if (await _repository.NomeExistsAsync(nome, excludeId))
+            throw new InvalidOperationException("Já existe uma unidade de medida com este nome.");
+        if (!string.IsNullOrEmpty(sigla) && await _repository.SiglaExistsAsync(sigla, excludeId))
+            throw new InvalidOperationException("Já existe uma unidade de medida com esta sigla.");
     }
 }
 

@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Search, Plus } from 'lucide-react';
 import { ProdutoService } from '../services/produtoService';
 import type { ProdutoView } from '../types/entities';
-import ProdutoCreateModal from '../pages/ProdutoCreateModal';
+import ProdutoFormPage from '../pages/ProdutoFormPage';
 import '../pages/PaisesPage.css';
 
 interface Props {
@@ -96,16 +97,26 @@ export default function ProdutoLookupModal({ onSelect, onClose, tipo = 'venda', 
         </div>
       </div>
 
-      {showCreateModal && (
-        <ProdutoCreateModal
-          onCreated={(id, nomeProduto, unidadeId, nomeUnidade, precoVenda, custoCompra) => {
-            onSelect(id, nomeProduto, unidadeId, nomeUnidade, precoVenda, custoCompra);
-            setShowCreateModal(false);
-          }}
-          onClose={() => setShowCreateModal(false)}
-          zBase={zBase + 100}
-        />
-      )}
+      {showCreateModal && createPortal(
+        <div className="modal-overlay" style={{ zIndex: zBase + 100 }} onClick={() => setShowCreateModal(false)}>
+          <div className="modal modal-form-page" style={{ maxWidth: 640 }} role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Novo Produto</h2>
+              <button className="modal-close" type="button" aria-label="Fechar" onClick={() => setShowCreateModal(false)}><X size={18} /></button>
+            </div>
+            <div className="account-page-modal-body">
+              <ProdutoFormPage
+                onCreated={(id, nomeProduto, unidadeId, nomeUnidade, precoVenda, custoCompra) => {
+                  onSelect(id, nomeProduto, unidadeId, nomeUnidade, precoVenda, custoCompra);
+                  setShowCreateModal(false);
+                }}
+                onClose={() => setShowCreateModal(false)}
+                lookupZBase={zBase + 101}
+              />
+            </div>
+          </div>
+        </div>
+      , document.body)}
     </div>
   );
 }

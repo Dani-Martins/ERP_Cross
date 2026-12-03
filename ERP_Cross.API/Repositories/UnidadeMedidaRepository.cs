@@ -28,6 +28,16 @@ public class UnidadeMedidaRepository
         return await _connection.QueryFirstOrDefaultAsync<UnidadeMedida>(sql, new { Id = id });
     }
 
+    public async Task<bool> NomeExistsAsync(string nome, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS(SELECT 1 FROM UnidadesMedida WHERE TRIM(NomeUnidade) = @Nome AND (@ExcludeId IS NULL OR Id <> @ExcludeId))",
+            new { Nome = nome, ExcludeId = excludeId });
+
+    public async Task<bool> SiglaExistsAsync(string sigla, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS(SELECT 1 FROM UnidadesMedida WHERE TRIM(Sigla) = @Sigla AND (@ExcludeId IS NULL OR Id <> @ExcludeId))",
+            new { Sigla = sigla, ExcludeId = excludeId });
+
     public async Task<int> InsertAsync(UnidadeMedida unidade)
     {
         const string sql = @"

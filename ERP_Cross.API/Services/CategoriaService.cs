@@ -19,9 +19,12 @@ public class CategoriaService
 
     public async Task<Categoria> CreateAsync(CreateCategoriaDto dto)
     {
+        var nome = dto.NomeCategoria.Trim();
+        if (await _repository.NomeExistsAsync(nome))
+            throw new InvalidOperationException("Já existe uma categoria com este nome.");
         var categoria = new Categoria
         {
-            NomeCategoria = dto.NomeCategoria,
+            NomeCategoria = nome,
             Descricao = dto.Descricao,
             Ativo = dto.Ativo
         };
@@ -37,7 +40,10 @@ public class CategoriaService
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        categoria.NomeCategoria = dto.NomeCategoria;
+        var nome = dto.NomeCategoria.Trim();
+        if (await _repository.NomeExistsAsync(nome, id))
+            throw new InvalidOperationException("Já existe uma categoria com este nome.");
+        categoria.NomeCategoria = nome;
         categoria.Descricao = dto.Descricao;
         categoria.Ativo = dto.Ativo;
 

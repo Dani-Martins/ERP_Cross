@@ -28,6 +28,11 @@ public class MarcaRepository
         return await _connection.QueryFirstOrDefaultAsync<Marca>(sql, new { Id = id });
     }
 
+    public async Task<bool> NomeExistsAsync(string nome, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS(SELECT 1 FROM Marcas WHERE TRIM(NomeMarca) = @Nome AND (@ExcludeId IS NULL OR Id <> @ExcludeId))",
+            new { Nome = nome, ExcludeId = excludeId });
+
     public async Task<int> InsertAsync(Marca marca)
     {
         const string sql = @"

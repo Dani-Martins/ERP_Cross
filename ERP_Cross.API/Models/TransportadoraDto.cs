@@ -23,6 +23,30 @@ public class CreateTransportadoraDto
     public string? TipoPessoa { get; set; }
     public int? IdCondicaoPagamento { get; set; }
     public bool Ativo { get; set; } = true;
+    [Required]
+    public List<CreateVeiculoDaTransportadoraDto> Veiculos { get; set; } = [];
+    [Required]
+    public List<CreateVeiculoNovoDaTransportadoraDto> VeiculosNovos { get; set; } = [];
+}
+
+public class CreateVeiculoNovoDaTransportadoraDto
+{
+    [Required]
+    public string Placa { get; set; } = string.Empty;
+    [Required]
+    public string Modelo { get; set; } = string.Empty;
+    public string? Marca { get; set; }
+    public int? Ano { get; set; }
+    public string? Descricao { get; set; }
+    public bool Ativo { get; set; } = true;
+}
+
+public class CreateVeiculoDaTransportadoraDto
+{
+    [Range(1, int.MaxValue)]
+    public int VeiculoOrigemId { get; set; }
+    [Required, StringLength(10)]
+    public string Placa { get; set; } = string.Empty;
 }
 
 public class UpdateTransportadoraDto
@@ -45,6 +69,10 @@ public class UpdateTransportadoraDto
     public string? TipoPessoa { get; set; }
     public int? IdCondicaoPagamento { get; set; }
     public bool Ativo { get; set; } = true;
+    [Required]
+    public List<CreateVeiculoDaTransportadoraDto> Veiculos { get; set; } = [];
+    [Required]
+    public List<int> VeiculosRemover { get; set; } = [];
 }
 
 public class TransportadoraView

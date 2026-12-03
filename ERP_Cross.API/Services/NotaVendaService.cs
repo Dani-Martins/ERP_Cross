@@ -16,6 +16,7 @@ public class NotaVendaService
     private readonly NotaVendaProdutoService _itensService;
     private readonly PlanoRepository _planos;
     private readonly MatriculaRepository _matriculas;
+    private readonly MatriculaService _matriculaService;
     public NotaVendaService(
         NotaVendaRepository repository,
         ContaReceberService contasReceber,
@@ -24,7 +25,8 @@ public class NotaVendaService
         IDbConnection db,
         NotaVendaProdutoService itensService,
         PlanoRepository planos,
-        MatriculaRepository matriculas)
+        MatriculaRepository matriculas,
+        MatriculaService matriculaService)
     {
         _repository = repository;
         _contasReceber = contasReceber;
@@ -34,6 +36,7 @@ public class NotaVendaService
         _itensService = itensService;
         _planos = planos;
         _matriculas = matriculas;
+        _matriculaService = matriculaService;
     }
 
     public async Task<IEnumerable<NotaVenda>> GetAllAsync() => await _repository.GetAllAsync();
@@ -71,6 +74,8 @@ public class NotaVendaService
             {
                 if (!n.Ativo || string.Equals(n.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase))
                     throw new ArgumentException("Não é possível vender um plano em uma nota inativa ou cancelada.");
+                if (!await _matriculas.BloquearClienteAsync(dto.ClienteId, transaction))
+                    throw new ArgumentException("O cliente selecionado não existe.");
                 var plano = await _planos.GetByIdAsync(dto.PlanoId.Value, transaction);
                 if (plano == null || !plano.Ativo)
                     throw new ArgumentException("O plano selecionado não existe ou está inativo.");
@@ -82,6 +87,7 @@ public class NotaVendaService
                     Valor = plano.Valor, DataInicio = n.DataEmissao.Date,
                     DataFim = Matricula.CalcularDataFim(n.DataEmissao, plano.DuracaoMeses)
                 };
+                await _matriculaService.ValidarPeriodoAsync(dto.ClienteId, matricula, transaction);
                 n.PlanoId = plano.Id;
                 n.NomePlano = plano.NomePlano;
                 n.ValorPlano = plano.Valor;
@@ -115,6 +121,8 @@ public class NotaVendaService
         try
         {
             using var transaction = _db.BeginTransaction();
+            if (!await _matriculas.BloquearClienteAsync(clienteId, transaction))
+                return false;
             n = await _repository.GetByKeyAsync(numeroNota, modelo, serie, clienteId, transaction: transaction);
             if (n == null) return false;
             if (n.PlanoId.HasValue && n.DataEmissao.Date != dto.DataEmissao.Date)
@@ -129,6 +137,9 @@ public class NotaVendaService
                 var plano = await _planos.GetByIdAsync(n.PlanoId.Value, transaction);
                 if (plano == null || !plano.Ativo)
                     throw new ArgumentException("Não é possível reativar a nota porque o plano está inativo.");
+                var matricula = await _matriculas.GetByNotaVendaIdAsync(n.Id, transaction)
+                    ?? throw new InvalidOperationException("Não foi possível consultar a matrícula da nota.");
+                await _matriculaService.ValidarPeriodoAsync(clienteId, matricula, transaction, matricula.Id);
             }
             if (movimentavaEstoque != movimentaraEstoque)
             {

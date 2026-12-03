@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UserCircle, Search } from 'lucide-react';
 import { ClienteService } from '../services/clienteService';
@@ -50,9 +51,14 @@ const EMPTY: ClienteCreate = {
   nomeResponsavel: '', cpfResponsavel: '', parentescoResponsavel: '', observacao: '', ativo: true,
 };
 
-export default function ClienteFormPage({ clienteId, onClose }: { clienteId?: number; onClose?: () => void } = {}) {
+export default function ClienteFormPage({ clienteId, onClose, onCreated, lookupZBase = 1001 }: {
+  clienteId?: number;
+  onClose?: () => void;
+  onCreated?: (id: number, nome: string, idCondicaoPagamento?: number, nomeCondicaoPagamento?: string) => void;
+  lookupZBase?: number;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = clienteId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : clienteId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -206,7 +212,11 @@ export default function ClienteFormPage({ clienteId, onClose }: { clienteId?: nu
       if (isEdit) {
         await ClienteService.update(Number(id), payload);
       } else {
-        await ClienteService.create(payload);
+        const response = await ClienteService.create(payload);
+        if (onCreated) {
+          onCreated(response.data.id, response.data.nome, payload.idCondicaoPagamento, nomeCondicao);
+          return;
+        }
       }
       if (onClose) onClose();
       else navigate('/clientes');
@@ -697,9 +707,9 @@ export default function ClienteFormPage({ clienteId, onClose }: { clienteId?: nu
       </div>
     </div>
 
-    {showCidadeModal && (
+    {showCidadeModal && createPortal(
       <CidadeLookupModal
-        zBase={1001}
+        zBase={lookupZBase}
         onSelect={(cidadeId, cidadeNome) => {
           setForm(prev => ({ ...prev, idCidade: cidadeId }));
           setNomeCidade(cidadeNome);
@@ -707,11 +717,11 @@ export default function ClienteFormPage({ clienteId, onClose }: { clienteId?: nu
         }}
         onClose={() => setShowCidadeModal(false)}
       />
-    )}
+    , document.body)}
 
-    {showCondicaoModal && (
+    {showCondicaoModal && createPortal(
       <CondicaoPagamentoLookupModal
-        zBase={1001}
+        zBase={lookupZBase}
         onSelect={(condicaoId, condicaoNome) => {
           setForm(prev => ({ ...prev, idCondicaoPagamento: condicaoId }));
           setNomeCondicao(condicaoNome);
@@ -719,9 +729,9 @@ export default function ClienteFormPage({ clienteId, onClose }: { clienteId?: nu
         }}
         onClose={() => setShowCondicaoModal(false)}
       />
-    )}
+    , document.body)}
 
-    {showCondicaoCriacaoModal && (
+    {showCondicaoCriacaoModal && createPortal(
       <CondicaoPagamentoCreateModal
         onCreated={(condicaoId, condicaoNome) => {
           setForm(prev => ({ ...prev, idCondicaoPagamento: condicaoId }));
@@ -729,9 +739,9 @@ export default function ClienteFormPage({ clienteId, onClose }: { clienteId?: nu
           setShowCondicaoCriacaoModal(false);
         }}
         onClose={() => setShowCondicaoCriacaoModal(false)}
-        zBase={1200}
+        zBase={lookupZBase + 100}
       />
-    )}
+    , document.body)}
     </>
   );
 }

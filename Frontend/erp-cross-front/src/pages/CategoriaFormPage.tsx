@@ -12,9 +12,11 @@ const EMPTY: CategoriaCreate = {
   ativo: true,
 };
 
-export default function CategoriaFormPage({ categoriaId, onClose }: { categoriaId?: number; onClose?: () => void } = {}) {
+export default function CategoriaFormPage({ categoriaId, onClose, onCreated }: {
+  categoriaId?: number; onClose?: () => void; onCreated?: (id: number, nome: string) => void;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = categoriaId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : categoriaId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = !!id;
 
@@ -66,7 +68,11 @@ export default function CategoriaFormPage({ categoriaId, onClose }: { categoriaI
       if (isEdit) {
         await CategoriaService.update(Number(id), form);
       } else {
-        await CategoriaService.create(form);
+        const res = await CategoriaService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomeCategoria);
+          return;
+        }
       }
       if (onClose) onClose();
     else navigate('/categorias');

@@ -5,6 +5,21 @@
 @planoId = 0
 @matriculaId = 0
 
+# Produto: o codigo de barras nao pode repetir, inclusive em produtos inativos.
+# Unidades nao podem repetir nome ou sigla; marcas e categorias nao podem repetir nome.
+# O custo de compra e a media ponderada do saldo anterior e do preco liquido de cada compra.
+# Se o saldo inicial nao tiver custo conhecido, usa-se o primeiro custo de compra positivo.
+# Compras gratuitas registradas continuam entrando na media com custo zero.
+# Transportadoras nao podem repetir CPF/CNPJ; veiculos nao podem repetir placa, inclusive inativos.
+# Excluir ou inativar transportadoras e veiculos com vinculos ativos retorna 409.
+# Placas de veiculos vinculados a notas ativas nao podem ser alteradas.
+# Ao criar transportadora, veiculos e opcional: cada item informa veiculoOrigemId e placa nova.
+# Cada item vincula uma placa a um modelo de veiculo existente, sem criar outra ficha.
+# VeiculosNovos permite cadastrar veiculos novos junto com a transportadora, sem veiculo de origem.
+# A transportadora e as fichas sao gravadas juntas; erro em qualquer item cancela o cadastro.
+# Ao editar, veiculos tambem aceita modelos com placas proprias da transportadora.
+# VeiculosRemover inativa vinculos secundarios sem notas ativas; a placa principal e inativada no cadastro de veiculos.
+
 ### Listar planos
 GET {{ERP_Cross.API_HostAddress}}/api/Plano
 
@@ -14,7 +29,7 @@ GET {{ERP_Cross.API_HostAddress}}/api/Plano/proximo-id
 ### Consultar plano
 GET {{ERP_Cross.API_HostAddress}}/api/Plano/{{planoId}}
 
-### Criar plano de teste
+### Criar plano de teste: nome e duracao nao podem repetir, inclusive em planos inativos.
 POST {{ERP_Cross.API_HostAddress}}/api/Plano
 Content-Type: application/json
 
@@ -47,6 +62,7 @@ GET {{ERP_Cross.API_HostAddress}}/api/Matricula/{{matriculaId}}
 
 ### Cadastro manual: use cliente, plano e condicao de pagamento ativos de teste.
 ### As parcelas sao geradas a partir da data de cadastro e da condicao.
+### Um mesmo cliente nao pode ter periodos sobrepostos para o mesmo plano (409).
 POST {{ERP_Cross.API_HostAddress}}/api/Matricula
 Content-Type: application/json
 
@@ -59,6 +75,7 @@ Content-Type: application/json
 
 # Para vender um plano, inclua planoId e valorPlano na criacao da nota de venda.
 # A matricula e criada automaticamente e nao movimenta estoque.
+# A validacao de periodo tambem vale para vendas e reativacao de notas canceladas.
 
 ###
 GET {{ERP_Cross.API_HostAddress}}/weatherforecast/

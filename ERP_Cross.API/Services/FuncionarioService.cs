@@ -21,6 +21,7 @@ public class FuncionarioService
 
     public async Task<Funcionario> CreateAsync(CreateFuncionarioDto dto)
     {
+        await ValidarDuplicidadeAsync(dto.CpfCnpj, dto.Pis);
         var salarioFinal = await ResolveSalarioAsync(dto.IdCargo, dto.Salario);
 
         var f = new Funcionario
@@ -41,6 +42,7 @@ public class FuncionarioService
         var f = await _repository.GetByIdAsync(id);
         if (f == null) return false;
 
+        await ValidarDuplicidadeAsync(dto.CpfCnpj, dto.Pis, id);
         var salarioFinal = await ResolveSalarioAsync(dto.IdCargo, dto.Salario);
 
         f.Nome = dto.Nome; f.CpfCnpj = dto.CpfCnpj; f.RgIe = dto.RgIe;
@@ -54,6 +56,14 @@ public class FuncionarioService
     }
 
     public async Task<bool> DeleteAsync(int id) => await _repository.DeleteAsync(id);
+
+    private async Task ValidarDuplicidadeAsync(string cpfCnpj, string? pis, int? excludeId = null)
+    {
+        if (await _repository.CpfCnpjExistsAsync(cpfCnpj, excludeId))
+            throw new InvalidOperationException("Já existe um funcionário cadastrado com este CPF.");
+        if (!string.IsNullOrWhiteSpace(pis) && await _repository.PisExistsAsync(pis, excludeId))
+            throw new InvalidOperationException("Já existe um funcionário cadastrado com este PIS.");
+    }
 
     private async Task<decimal?> ResolveSalarioAsync(int? idCargo, decimal? salarioInformado)
     {

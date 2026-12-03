@@ -19,9 +19,12 @@ public class MarcaService
 
     public async Task<Marca> CreateAsync(CreateMarcaDto dto)
     {
+        var nome = dto.NomeMarca.Trim();
+        if (await _repository.NomeExistsAsync(nome))
+            throw new InvalidOperationException("Já existe uma marca com este nome.");
         var marca = new Marca
         {
-            NomeMarca = dto.NomeMarca,
+            NomeMarca = nome,
             Descricao = dto.Descricao,
             Ativo = dto.Ativo
         };
@@ -37,7 +40,10 @@ public class MarcaService
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        marca.NomeMarca = dto.NomeMarca;
+        var nome = dto.NomeMarca.Trim();
+        if (await _repository.NomeExistsAsync(nome, id))
+            throw new InvalidOperationException("Já existe uma marca com este nome.");
+        marca.NomeMarca = nome;
         marca.Descricao = dto.Descricao;
         marca.Ativo = dto.Ativo;
 

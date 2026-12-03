@@ -8,6 +8,9 @@ export const VeiculoService = {
   getById: (id: number) =>
     api.get<VeiculoView>(`/Veiculo/${id}`),
 
+  getByTransportadora: (id: number) =>
+    api.get<VeiculoView[]>(`/Veiculo/transportadora/${id}`),
+
   create: (data: VeiculoCreate) =>
     api.post<VeiculoView>('/Veiculo', data),
 

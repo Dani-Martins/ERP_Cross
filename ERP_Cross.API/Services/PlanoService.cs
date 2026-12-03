@@ -1,5 +1,6 @@
 #nullable enable
 using ERP_Cross.API.Entities;
+using ERP_Cross.API.Errors;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Repositories;
 using System.Data;
@@ -20,9 +21,12 @@ public class PlanoService
 
     public async Task<Plano> CreateAsync(CreatePlanoDto dto)
     {
+        var nome = dto.NomePlano.Trim();
+        if (await _repository.NomeDuracaoExistsAsync(nome, dto.DuracaoMeses))
+            throw new ConflitoCadastroException("Já existe um plano com este nome e duração.");
         var plano = new Plano
         {
-            NomePlano = dto.NomePlano, DuracaoMeses = dto.DuracaoMeses,
+            NomePlano = nome, DuracaoMeses = dto.DuracaoMeses,
             Valor = dto.Valor, Ativo = dto.Ativo
         };
         plano.Id = await _repository.InsertAsync(plano);
@@ -41,7 +45,10 @@ public class PlanoService
             if (plano == null) return false;
             if (!dto.Ativo && await _repository.PossuiMatriculasAtivasAsync(id, transaction))
                 throw new InvalidOperationException("Não é possível inativar um plano vinculado a uma nota de venda ativa.");
-            plano.NomePlano = dto.NomePlano;
+            var nome = dto.NomePlano.Trim();
+            if (await _repository.NomeDuracaoExistsAsync(nome, dto.DuracaoMeses, id, transaction))
+                throw new ConflitoCadastroException("Já existe um plano com este nome e duração.");
+            plano.NomePlano = nome;
             plano.DuracaoMeses = dto.DuracaoMeses;
             plano.Valor = dto.Valor;
             plano.Ativo = dto.Ativo;

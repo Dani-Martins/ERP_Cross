@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { AxiosError } from 'axios';
-import { Car } from 'lucide-react';
+import { Car, Search } from 'lucide-react';
 import { VeiculoService } from '../services/veiculoService';
+import { TransportadoraService } from '../services/transportadoraService';
 import type { VeiculoCreate } from '../types/entities';
+import TransportadoraLookupModal from '../components/TransportadoraLookupModal';
 import './PaisesPage.css';
 
 const EMPTY: VeiculoCreate = {
@@ -16,13 +19,24 @@ const EMPTY: VeiculoCreate = {
   ativo: true,
 };
 
-export default function VeiculoFormPage({ veiculoId, onClose }: { veiculoId?: number; onClose?: () => void } = {}) {
+export default function VeiculoFormPage({ veiculoId, onClose, onCreated, onDraft, nomeTransportadoraPendente, defaultTransportadoraId = 0, lookupZBase = 1001 }: {
+  veiculoId?: number;
+  onClose?: () => void;
+  onCreated?: (id: number, placa: string, modelo: string, marca: string, ano: number | null) => void;
+  onDraft?: (veiculo: VeiculoCreate) => string | undefined;
+  nomeTransportadoraPendente?: string;
+  defaultTransportadoraId?: number;
+  lookupZBase?: number;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = veiculoId?.toString() ?? routeParams.id;
+  const id = onCreated || onDraft ? undefined : veiculoId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = !!id;
 
-  const [form, setForm] = useState<VeiculoCreate>(EMPTY);
+  const [form, setForm] = useState<VeiculoCreate>({ ...EMPTY, transportadoraId: defaultTransportadoraId });
+  const [nomeTransportadora, setNomeTransportadora] = useState('');
+  const [transportadoraFixa, setTransportadoraFixa] = useState(defaultTransportadoraId > 0);
+  const [showTransportadoraModal, setShowTransportadoraModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +56,7 @@ export default function VeiculoFormPage({ veiculoId, onClose }: { veiculoId?: nu
     VeiculoService.getById(Number(id))
       .then(res => {
         const v = res.data;
+        setTransportadoraFixa(v.transportadoraId > 0);
         setForm({
           placa: v.placa,
           modelo: v.modelo,
@@ -56,6 +71,18 @@ export default function VeiculoFormPage({ veiculoId, onClose }: { veiculoId?: nu
       .catch(() => navigate('/veiculos'))
       .finally(() => setLoading(false));
   }, [id, isEdit, navigate]);
+
+  useEffect(() => {
+    let active = true;
+    if (form.transportadoraId > 0) {
+      TransportadoraService.getById(form.transportadoraId)
+        .then(res => { if (active) setNomeTransportadora(res.data.nome); })
+        .catch(() => { if (active) setError('Não foi possível carregar a transportadora.'); });
+    } else {
+      setNomeTransportadora('');
+    }
+    return () => { active = false; };
+  }, [form.transportadoraId]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -84,6 +111,22 @@ export default function VeiculoFormPage({ veiculoId, onClose }: { veiculoId?: nu
 
   }
 
+  if (!form.ano || !Number.isInteger(form.ano) || form.ano < 1900 || form.ano > new Date().getFullYear() + 1) {
+    setError('Ano deve estar entre 1900 e ' + (new Date().getFullYear() + 1) + '.');
+    return;
+  }
+
+  if (!form.transportadoraId && !onDraft) {
+    setError('Transportadora é obrigatória.');
+    return;
+  }
+
+  if (onDraft) {
+    const erro = onDraft(form);
+    if (erro) setError(erro);
+    return;
+  }
+
   setSaving(true);
 
   setError('');
@@ -99,7 +142,11 @@ export default function VeiculoFormPage({ veiculoId, onClose }: { veiculoId?: nu
 
     } else {
 
-      await VeiculoService.create(form);
+      const res = await VeiculoService.create(form);
+      if (onCreated) {
+        onCreated(res.data.id, res.data.placa, res.data.modelo, res.data.marca, res.data.ano);
+        return;
+      }
 
     }
 
@@ -143,6 +190,7 @@ if (loading) {
 
 }
 return (
+  <>
   <div className="page-container">
 
     <div className="page-header">
@@ -186,7 +234,7 @@ return (
             <input id="id" type="text" readOnly value={nextId} />
           </div>
 
-          <div className="form-row form-row-2">
+          <div className="form-row form-row-2 veiculo-dados-row veiculo-placa-ano-row">
 
             <div className="form-group">
 
@@ -208,10 +256,12 @@ return (
 
             <div className="form-group">
 
-              <label>Ano</label>
+              <label>Ano *</label>
 
               <input
                 type="number"
+                min={1900}
+                max={new Date().getFullYear() + 1}
                 value={form.ano}
                 onChange={e =>
                   setForm({
@@ -225,7 +275,7 @@ return (
 
           </div>
 
-          <div className="form-row form-row-2">
+          <div className="form-row form-row-2 veiculo-dados-row">
 
             <div className="form-group">
 
@@ -261,6 +311,23 @@ return (
 
             </div>
 
+          </div>
+
+          <div className="form-row produto-classificacao-row veiculo-transportadora-row">
+            <div className="form-group lookup-code-group">
+              <label>Cód.</label>
+              <div className="lookup-field">
+                <input type="text" readOnly value={form.transportadoraId || ''} placeholder={onDraft ? 'Após salvar' : 'ID'} className="lookup-input" />
+                <button type="button" className="btn-lookup" title="Pesquisar transportadora"
+                  disabled={transportadoraFixa || !!onDraft} onClick={() => setShowTransportadoraModal(true)}>
+                  <Search size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="form-group produto-classificacao-value-field">
+              <label>Transportadora *</label>
+              <input type="text" readOnly value={onDraft ? (nomeTransportadoraPendente || 'Transportadora em cadastro') : nomeTransportadora} placeholder="Selecione uma transportadora..." className="lookup-input" />
+            </div>
           </div>
 
           <div className="form-group">
@@ -322,6 +389,8 @@ return (
 
         )}
 
+        {onDraft && <small>O veículo será salvo junto com a transportadora.</small>}
+
         <div className="form-page-footer">
 
           <button
@@ -350,5 +419,16 @@ return (
 
   </div>
 
+  {showTransportadoraModal && createPortal(
+    <TransportadoraLookupModal
+      zBase={lookupZBase}
+      onClose={() => setShowTransportadoraModal(false)}
+      onSelect={(id, nome) => {
+        setForm(prev => ({ ...prev, transportadoraId: id }));
+        setNomeTransportadora(nome);
+        setShowTransportadoraModal(false);
+      }}
+    />, document.body)}
+  </>
 );
 }

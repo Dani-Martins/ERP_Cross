@@ -33,6 +33,16 @@ public class FuncionarioRepository
     public async Task<Funcionario?> GetByIdAsync(int id)
         => await _connection.QueryFirstOrDefaultAsync<Funcionario>($"SELECT {SelectColumns} {FromJoin} WHERE fn.Id = @Id", new { Id = id });
 
+    public async Task<bool> CpfCnpjExistsAsync(string cpfCnpj, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(1) FROM Funcionarios WHERE REGEXP_REPLACE(CpfCnpj, '[^0-9]', '') = REGEXP_REPLACE(@CpfCnpj, '[^0-9]', '') AND (@ExcludeId IS NULL OR Id != @ExcludeId)",
+            new { CpfCnpj = cpfCnpj, ExcludeId = excludeId }) > 0;
+
+    public async Task<bool> PisExistsAsync(string pis, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(1) FROM Funcionarios WHERE REGEXP_REPLACE(Pis, '[^0-9]', '') = REGEXP_REPLACE(@Pis, '[^0-9]', '') AND (@ExcludeId IS NULL OR Id != @ExcludeId)",
+            new { Pis = pis, ExcludeId = excludeId }) > 0;
+
     public async Task<int> InsertAsync(Funcionario f)
     {
         const string sql = @"

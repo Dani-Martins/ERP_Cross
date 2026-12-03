@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Truck, Search } from 'lucide-react';
 import { FornecedorService } from '../services/fornecedorService';
@@ -27,7 +28,7 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
   lookupZBase?: number;
 } = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = fornecedorId?.toString() ?? routeParams.id;
+  const id = onSaved ? undefined : fornecedorId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -158,7 +159,11 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
       } else {
         const response = await FornecedorService.create(payload);
         if (onSaved) {
-          onSaved(response.data);
+          onSaved({
+            ...response.data,
+            nomeCondicaoPagamento: nomeCondicao,
+            nomeTransportadora,
+          });
           return;
         }
       }
@@ -549,7 +554,7 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
       </div>
     </div>
 
-    {showCidadeModal && (
+    {showCidadeModal && createPortal(
       <CidadeLookupModal
         zBase={lookupZBase}
         onSelect={(idCidade, nomeCidadeSelecionada) => {
@@ -559,9 +564,9 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
         }}
         onClose={() => setShowCidadeModal(false)}
       />
-    )}
+    , document.body)}
 
-    {showCondicaoModal && (
+    {showCondicaoModal && createPortal(
       <CondicaoPagamentoLookupModal
         zBase={lookupZBase}
         onSelect={(idCondicaoPagamento, nomeCondicaoSelecionada) => {
@@ -571,9 +576,9 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
         }}
         onClose={() => setShowCondicaoModal(false)}
       />
-    )}
+    , document.body)}
 
-    {showTransportadoraModal && (
+    {showTransportadoraModal && createPortal(
       <TransportadoraLookupModal
         zBase={lookupZBase}
         onSelect={(idTransportadora, nomeTransportadoraSelecionada) => {
@@ -583,7 +588,7 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
         }}
         onClose={() => setShowTransportadoraModal(false)}
       />
-    )}
+    , document.body)}
 
     </>
   );

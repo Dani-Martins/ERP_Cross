@@ -13,6 +13,17 @@ export function formatDate(value: string | null | undefined): string {
   return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
 }
 
+export function maskDoc(doc: string, pf: boolean): string {
+  const d = doc.replace(/\D/g, '');
+  if (pf && d.length === 11) {
+    return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
+  }
+  if (!pf && d.length === 14) {
+    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/****-**`;
+  }
+  return doc.slice(0, 3) + '***' + doc.slice(-2);
+}
+
 /**
  * Formata e valida CPF e RG
  */

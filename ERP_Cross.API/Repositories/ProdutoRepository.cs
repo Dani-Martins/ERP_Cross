@@ -65,8 +65,14 @@ public class ProdutoRepository
         var produto = await BloquearProdutoAsync(id, transaction)
             ?? throw new ArgumentException("Produto informado não foi encontrado.");
         await GarantirSaldoInicialAsync(produto, transaction);
-        var custo = CalcularMedia(produto.Estoque, produto.CustoCompra, quantidade, custoUnitario);
         await InserirMovimentoAsync(id, "COMPRA", quantidade, custoUnitario, itemId, transaction);
+        var temSaldoInicialSemCusto = await _db.ExecuteScalarAsync<bool>(@"
+            SELECT EXISTS(SELECT 1 FROM EstoqueMovimento
+                WHERE ProdutoId=@Id AND Tipo='INICIAL' AND Quantidade > 0 AND CustoUnitario = 0)",
+            new { Id = id }, transaction);
+        var custo = temSaldoInicialSemCusto
+            ? RecalcularMovimentos(await ObterMovimentosAsync(id, transaction)).Custo
+            : CalcularMedia(produto.Estoque, produto.CustoCompra, quantidade, custoUnitario);
         await AtualizarSaldoAsync(produto, produto.Estoque + quantidade, custo, transaction);
     }
 
@@ -77,9 +83,7 @@ public class ProdutoRepository
         await GarantirSaldoInicialAsync(produto, transaction);
         var saldoDesejado = Math.Max(0, produto.Estoque - quantidade);
         var insuficiente = produto.Estoque < quantidade;
-        var movimentos = (await _db.QueryAsync<MovimentoEstoque>(
-            "SELECT Id, Tipo, Quantidade, CustoUnitario, NotaCompraItemId, Cancelado FROM EstoqueMovimento WHERE ProdutoId=@Id ORDER BY Id",
-            new { Id = id }, transaction)).ToList();
+        var movimentos = await ObterMovimentosAsync(id, transaction);
         var compra = movimentos.SingleOrDefault(m => m.Tipo == "COMPRA" && m.NotaCompraItemId == itemId && !m.Cancelado);
         decimal custo;
         if (compra == null)
@@ -115,6 +119,11 @@ public class ProdutoRepository
     private async Task<Produto?> BloquearProdutoAsync(int id, IDbTransaction transaction)
         => await _db.QueryFirstOrDefaultAsync<Produto>(
             "SELECT Id, Estoque, CustoCompra FROM Produto WHERE Id=@Id FOR UPDATE", new { Id = id }, transaction);
+
+    private async Task<List<MovimentoEstoque>> ObterMovimentosAsync(int produtoId, IDbTransaction transaction)
+        => (await _db.QueryAsync<MovimentoEstoque>(
+            "SELECT Id, Tipo, Quantidade, CustoUnitario, NotaCompraItemId, Cancelado FROM EstoqueMovimento WHERE ProdutoId=@Id ORDER BY Id",
+            new { Id = produtoId }, transaction)).ToList();
 
     private async Task GarantirSaldoInicialAsync(Produto produto, IDbTransaction transaction)
     {
@@ -152,9 +161,11 @@ public class ProdutoRepository
         return restante == 0 ? 0 : Math.Max(0, Math.Round((saldo * custo - quantidade * custoUnitario) / restante, 2, MidpointRounding.AwayFromZero));
     }
 
-    private static (decimal Saldo, decimal Custo) RecalcularMovimentos(IEnumerable<MovimentoEstoque> movimentos)
+    private static (decimal Saldo, decimal Custo) RecalcularMovimentos(IReadOnlyCollection<MovimentoEstoque> movimentos)
     {
         decimal saldo = 0, custo = 0;
+        var primeiroCustoConhecido = movimentos
+            .FirstOrDefault(m => !m.Cancelado && m.Tipo == "COMPRA" && m.CustoUnitario > 0)?.CustoUnitario;
         foreach (var movimento in movimentos)
         {
             if (movimento.Cancelado) continue;
@@ -163,6 +174,8 @@ public class ProdutoRepository
                 case "INICIAL":
                     saldo = movimento.Quantidade;
                     custo = movimento.CustoUnitario ?? throw new InvalidOperationException("Custo inicial do estoque não registrado.");
+                    if (saldo > 0 && custo == 0 && primeiroCustoConhecido.HasValue)
+                        custo = primeiroCustoConhecido.Value;
                     break;
                 case "COMPRA":
                     var custoCompra = movimento.CustoUnitario ?? throw new InvalidOperationException("Custo da compra não registrado.");
@@ -198,7 +211,7 @@ public class ProdutoRepository
 
     public async Task<bool> CodigoBarrasExistsAsync(string codigoBarras, int? excludeId = null)
     {
-        const string sql = "SELECT COUNT(1) FROM Produto WHERE CodigoBarras = @CodigoBarras AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
+        const string sql = "SELECT COUNT(1) FROM Produto WHERE TRIM(CodigoBarras) = @CodigoBarras AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
         var count = await _db.ExecuteScalarAsync<int>(sql, new { CodigoBarras = codigoBarras, ExcludeId = excludeId });
         return count > 0;
     }

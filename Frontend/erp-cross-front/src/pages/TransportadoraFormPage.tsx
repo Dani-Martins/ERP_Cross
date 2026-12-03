@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { AxiosError } from 'axios';
 import { Truck, Search, Plus, Trash2 } from 'lucide-react';
 import { TransportadoraService } from '../services/transportadoraService';
-import type { TransportadoraCreate } from '../types/entities';
+import { VeiculoService } from '../services/veiculoService';
+import { CidadeService } from '../services/cidadeService';
+import type { TransportadoraCreate, VeiculoCreate } from '../types/entities';
 import { formatCPF, validateCPF, formatCNPJ, validateCNPJ, formatRG, validateRG, formatIE, validateIE, formatPhone, formatCEP } from '../utils/formatting';
 import CidadeLookupModal from '../components/CidadeLookupModal';
 import CondicaoPagamentoLookupModal from '../components/CondicaoPagamentoLookupModal';
+import VeiculosByTransportadoraLookupModal from '../components/VeiculosByTransportadoraLookupModal';
 import VeiculoLookupModal from '../components/VeiculoLookupModal';
 import './PaisesPage.css';
 
@@ -17,6 +21,10 @@ interface VeiculoCarrinho {
   modelo: string;
   marca: string;
   ano: number | null;
+  pendente?: boolean;
+  novo?: VeiculoCreate;
+  vinculoId?: number;
+  vinculoPrincipal?: boolean;
 }
 
 let _key = 1;
@@ -45,10 +53,15 @@ const EMPTY: TransportadoraCreate = {
   ativo: true,
 };
 
-export default function TransportadoraFormPage({ transportadoraId, onClose }: { transportadoraId?: number; onClose?: () => void } = {}) {
+export default function TransportadoraFormPage({ transportadoraId, onClose, onCreated, lookupZBase = 1001 }: {
+  transportadoraId?: number;
+  onClose?: () => void;
+  onCreated?: (id: number, nome: string) => void;
+  lookupZBase?: number;
+} = {}) {
 
   const routeParams = useParams();
-  const id = transportadoraId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : transportadoraId?.toString() ?? routeParams.id;
 
   const navigate = useNavigate();
 
@@ -79,6 +92,13 @@ export default function TransportadoraFormPage({ transportadoraId, onClose }: { 
   const [showCidadeModal, setShowCidadeModal] = useState(false);
   const [showVeiculoModal, setShowVeiculoModal] = useState(false);
   const [veiculos, setVeiculos] = useState<VeiculoCarrinho[]>([]);
+  const [veiculosRemover, setVeiculosRemover] = useState<number[]>([]);
+  const [buscandoCEP, setBuscandoCEP] = useState(false);
+  const [erroCEP, setErroCEP] = useState('');
+  const consultaCEP = useRef(0);
+  const cidadeSelecionada = useRef(0);
+
+  useEffect(() => () => { consultaCEP.current++; }, []);
 
   useEffect(() => {
     if (!isEdit) {
@@ -114,12 +134,65 @@ export default function TransportadoraFormPage({ transportadoraId, onClose }: { 
           ativo: t.ativo,
         });
         setNomeCidade(t.nomeCidade ?? '');
+        cidadeSelecionada.current = t.idCidade;
         setNomeCondicao(t.nomeCondicaoPagamento ?? '');
         setNextId(String(t.id));
       })
       .catch(() => navigate('/transportadoras'))
       .finally(() => setLoading(false));
   }, [id, isEdit, navigate]);
+
+  useEffect(() => {
+    if (!isEdit || !id) return;
+    let active = true;
+    VeiculoService.getByTransportadora(Number(id))
+      .then(res => {
+        if (active) setVeiculos(res.data.filter(v => v.ativo).map(v => ({
+          _key: nextKey(), veiculoId: v.id, placa: v.placa, modelo: v.modelo, marca: v.marca, ano: v.ano,
+          vinculoId: v.vinculoId, vinculoPrincipal: v.vinculoPrincipal,
+        })));
+      })
+      .catch(() => { if (active) setError('Não foi possível carregar os veículos vinculados.'); });
+    return () => { active = false; };
+  }, [id, isEdit]);
+
+  async function buscarEnderecoPorCEP(cep: string, consulta: number) {
+    const clean = cep.replace(/\D/g, '');
+    setBuscandoCEP(true);
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
+      if (!res.ok) throw new Error('Falha ao consultar o CEP.');
+      const data: { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; ddd?: string } = await res.json();
+      if (consultaCEP.current !== consulta) return;
+      if (data.erro) {
+        setErroCEP('CEP não encontrado. Preencha o endereço manualmente.');
+        return;
+      }
+      setForm(prev => ({
+        ...prev,
+        endereco: prev.endereco?.trim() ? prev.endereco : (data.logradouro?.toUpperCase() ?? ''),
+        bairro: prev.bairro?.trim() ? prev.bairro : (data.bairro?.toUpperCase() ?? ''),
+      }));
+      if (!cidadeSelecionada.current && data.localidade && data.ddd) {
+        const cidades = await CidadeService.getAll(data.localidade);
+        if (consultaCEP.current !== consulta || cidadeSelecionada.current) return;
+        const matches = cidades.data.filter(c => c.ativo && c.nomeCidade.toUpperCase() === data.localidade?.toUpperCase() && c.ddd === data.ddd);
+        if (matches.length === 1) {
+          cidadeSelecionada.current = matches[0].id;
+          setForm(prev => ({ ...prev, idCidade: matches[0].id }));
+          setNomeCidade(matches[0].nomeCidade);
+        } else {
+          setErroCEP('Selecione a cidade manualmente.');
+        }
+      }
+    } catch {
+      if (consultaCEP.current === consulta)
+        setErroCEP('Não foi possível consultar o CEP. Preencha o endereço manualmente.');
+    } finally {
+      if (consultaCEP.current === consulta) setBuscandoCEP(false);
+    }
+  }
+
 async function handleSave(e: React.FormEvent) {
   e.preventDefault();
 
@@ -199,6 +272,24 @@ async function handleSave(e: React.FormEvent) {
     return;
   }
 
+  const pendentes = isEdit ? veiculos.filter(v => v.pendente) : veiculos;
+  if (pendentes.length > 0) {
+    if (!form.ativo && pendentes.some(v => !v.novo || v.novo.ativo)) {
+      setError('Ative a transportadora para cadastrar os veículos selecionados.');
+      return;
+    }
+    const placasPendentes = pendentes.map(v => v.placa.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    if (placasPendentes.some(placa => !placa)) {
+      setError('Informe uma nova placa para cada veículo selecionado.');
+      return;
+    }
+    const placas = veiculos.map(v => v.placa.toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean);
+    if (new Set(placas).size !== placas.length) {
+      setError('Cada veículo deve ter uma placa diferente.');
+      return;
+    }
+  }
+
   setSaving(true);
   setError('');
 
@@ -208,12 +299,26 @@ async function handleSave(e: React.FormEvent) {
 
       await TransportadoraService.update(
         Number(id),
-        form
+        { ...form, veiculos: pendentes.map(v => ({ veiculoOrigemId: v.veiculoId, placa: v.placa.trim() })), veiculosRemover }
       );
 
     } else {
 
-      await TransportadoraService.create(form);
+      const res = await TransportadoraService.create({
+        ...form,
+        veiculos: veiculos.filter(v => !v.novo).map(v => ({ veiculoOrigemId: v.veiculoId, placa: v.placa.trim() })),
+        veiculosNovos: veiculos.flatMap(v => {
+          if (!v.novo) return [];
+          return [{
+            placa: v.placa.trim(), modelo: v.novo.modelo, marca: v.novo.marca,
+            ano: v.novo.ano, descricao: v.novo.descricao, ativo: v.novo.ativo,
+          }];
+        }),
+      });
+      if (onCreated) {
+        onCreated(res.data.id, res.data.nome);
+        return;
+      }
 
     }
 
@@ -225,11 +330,11 @@ async function handleSave(e: React.FormEvent) {
     const axiosErr =
       err as AxiosError<{ message: string }>;
 
-    if (axiosErr.response?.status === 409) {
+    if (axiosErr.response?.status === 409 || axiosErr.response?.status === 400) {
 
       setError(
         axiosErr.response.data?.message ??
-        'Já existe uma transportadora com esse CPF/CNPJ.'
+        'Não foi possível salvar. Verifique os dados informados.'
       );
 
     } else {
@@ -253,6 +358,7 @@ if (loading) {
     </div>
   );
 }
+const mostrarAcoesPendentes = !isEdit || veiculos.some(v => v.pendente || (v.vinculoId && !v.vinculoPrincipal));
 return (
   <>
     <div className="page-container">
@@ -362,9 +468,9 @@ return (
               </div>
             )}
 
-            <div className="form-row">
+            <div className="form-row transportadora-documentos-row">
 
-              <div className="form-group">
+              <div className={`form-group ${form.tipoPessoa === 'PF' ? 'transportadora-cpf-field' : 'transportadora-cnpj-field'}`}>
 
                 <label>
 
@@ -395,7 +501,7 @@ return (
 
               </div>
 
-              <div className="form-group">
+              <div className={`form-group ${form.tipoPessoa === 'PF' ? 'transportadora-rg-field' : 'transportadora-ie-field'}`}>
 
                 <label>
 
@@ -437,9 +543,9 @@ return (
               Contato
             </h2>
 
-            <div className="form-row">
+            <div className="form-row transportadora-contato-row">
 
-              <div className="form-group">
+              <div className="form-group transportadora-telefone-field">
 
                 <label>Celular *</label>
 
@@ -456,7 +562,7 @@ return (
 
               </div>
 
-              <div className="form-group">
+              <div className="form-group transportadora-telefone-field">
 
                 <label>Contato 2</label>
 
@@ -473,7 +579,7 @@ return (
 
               </div>
 
-              <div className="form-group">
+              <div className="form-group transportadora-email-field">
 
                 <label>E-mail *</label>
 
@@ -501,26 +607,30 @@ return (
               Endereço
             </h2>
 
-            <div className="form-row">
+            <div className="form-row transportadora-endereco-row">
 
-              <div className="form-group">
+              <div className="form-group transportadora-cep-field">
 
                 <label>CEP *</label>
 
                 <input
                   type="text"
                   value={form.cep ?? ''}
-                  onChange={e =>
-                    setForm({
-                      ...form,
-                      cep: formatCEP(e.target.value)
-                    })
-                  }
+                  onChange={e => {
+                    const cep = formatCEP(e.target.value);
+                    const consulta = ++consultaCEP.current;
+                    setForm(prev => ({ ...prev, cep }));
+                    setErroCEP('');
+                    if (cep.replace(/\D/g, '').length === 8) void buscarEnderecoPorCEP(cep, consulta);
+                    else setBuscandoCEP(false);
+                  }}
                 />
+                {buscandoCEP && <small>Buscando endereço...</small>}
+                {erroCEP && <small role="status">{erroCEP}</small>}
 
               </div>
 
-              <div className="form-group">
+              <div className="form-group transportadora-endereco-field">
 
                 <label>Endereço *</label>
 
@@ -539,9 +649,9 @@ return (
 
             </div>
 
-            <div className="form-row">
+            <div className="form-row transportadora-numero-row">
 
-              <div className="form-group">
+              <div className="form-group transportadora-numero-field">
 
                 <label>Número *</label>
 
@@ -558,7 +668,7 @@ return (
 
               </div>
 
-              <div className="form-group">
+              <div className="form-group transportadora-complemento-field">
 
                 <label>Complemento</label>
 
@@ -642,7 +752,7 @@ return (
                 <small style={{ color: 'var(--text-muted)' }}>
                   {veiculos.length} veículo(s) vinculado(s)
                 </small>
-                <div style={{ marginTop: '0.8rem' }}>
+                <div style={{ marginTop: '0.8rem', overflowX: 'auto' }}>
                   <table className="data-table transportadora-veiculos-table">
                     <thead>
                       <tr>
@@ -650,27 +760,44 @@ return (
                         <th>MODELO</th>
                         <th>MARCA</th>
                         <th>ANO</th>
-                        <th style={{ width: 80, textAlign: 'center' }}>AÇÃO</th>
+                        {mostrarAcoesPendentes && <th>AÇÃO</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {veiculos.map((v) => (
                         <tr key={v._key}>
-                          <td style={{ fontWeight: 'bold' }}>{v.placa}</td>
-                          <td>{v.modelo}</td>
+                          <td>
+                              {!isEdit || v.pendente ? (
+                              <div className="form-group transportadora-placa-field">
+                                <input
+                                  type="text"
+                                  aria-label={`Nova placa para ${v.modelo}`}
+                                  maxLength={v.novo ? 8 : 10}
+                                  value={v.placa}
+                                  onChange={e => setVeiculos(prev => prev.map(item =>
+                                    item._key === v._key ? { ...item, placa: e.target.value.toUpperCase() } : item))}
+                                />
+                              </div>
+                              ) : v.placa}
+                          </td>
+                          <td>{v.modelo}{v.novo && !v.novo.ativo ? ' (inativo)' : ''}</td>
                           <td>{v.marca}</td>
                           <td style={{ textAlign: 'center' }}>{v.ano}</td>
-                          <td style={{ textAlign: 'center' }}>
-                            <button
-                              type="button"
-                              className="btn-small"
-                              onClick={() => setVeiculos(prev => prev.filter(item => item._key !== v._key))}
-                              title="Remover veículo"
-                              style={{ padding: '4px 8px', background: '#dc3545', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer' }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </td>
+                          {mostrarAcoesPendentes && (
+                            <td>
+                              {(!isEdit || v.pendente || (v.vinculoId && !v.vinculoPrincipal)) && (
+                              <button type="button" className="btn-icon btn-delete" title="Remover veículo"
+                                onClick={() => {
+                                  const vinculoId = v.vinculoId;
+                                  if (isEdit && vinculoId && !v.pendente)
+                                    setVeiculosRemover(prev => [...prev, vinculoId]);
+                                  setVeiculos(prev => prev.filter(item => item._key !== v._key));
+                                }}>
+                                <Trash2 size={15} />
+                              </button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -686,6 +813,8 @@ return (
             >
               <Plus size={16} /> Adicionar Veículo
             </button>
+            {!isEdit && <small>Cadastre um veículo novo ou selecione um modelo e informe a placa desta transportadora.</small>}
+            {isEdit && veiculos.some(v => v.pendente) && <small>Informe a placa desta transportadora para cada modelo selecionado.</small>}
           </div>
 
           {/* Financeiro */}
@@ -807,15 +936,14 @@ return (
 
     </div>
 
-    {showCidadeModal && (
+    {showCidadeModal && createPortal(
       <CidadeLookupModal
+        zBase={lookupZBase}
         onClose={() => setShowCidadeModal(false)}
         onSelect={(id, nome) => {
 
-          setForm({
-            ...form,
-            idCidade: id
-          });
+          cidadeSelecionada.current = id;
+          setForm(prev => ({ ...prev, idCidade: id }));
 
           setNomeCidade(nome);
 
@@ -823,10 +951,11 @@ return (
 
         }}
       />
-    )}
+    , document.body)}
 
-    {showCondicaoModal && (
+    {showCondicaoModal && createPortal(
       <CondicaoPagamentoLookupModal
+        zBase={lookupZBase}
         onClose={() => setShowCondicaoModal(false)}
         onSelect={(id, nome) => {
 
@@ -841,25 +970,46 @@ return (
 
         }}
       />
-    )}
+    , document.body)}
 
-    {showVeiculoModal && (
-      <VeiculoLookupModal
-        onSelect={(veiculoId, placa, modelo, marca, ano) => {
-          setVeiculos(prev => {
-            const exists = prev.find(v => v.veiculoId === veiculoId);
-            if (exists) {
-              return prev;
-            } else {
-              return [...prev, { _key: nextKey(), veiculoId, placa, modelo, marca, ano }];
-            }
-          });
+    {showVeiculoModal && isEdit && createPortal(
+      <VeiculosByTransportadoraLookupModal
+        transportadoraId={Number(id)}
+        onSelect={(veiculoId, modelo, marca, ano) => {
+          setVeiculos(prev => [...prev, { _key: nextKey(), veiculoId, placa: '', pendente: true, modelo, marca, ano }]);
+          setShowVeiculoModal(false);
+        }}
+        onCreated={(veiculoId, placa, modelo, marca, ano) => {
+          setVeiculos(prev => [...prev, { _key: nextKey(), veiculoId, placa, modelo, marca, ano }]);
           setShowVeiculoModal(false);
         }}
         onClose={() => setShowVeiculoModal(false)}
-        zBase={1001}
+        zBase={lookupZBase}
       />
-    )}
+    , document.body)}
+
+    {showVeiculoModal && !isEdit && createPortal(
+      <VeiculoLookupModal
+        zBase={lookupZBase}
+        nomeTransportadoraPendente={form.nome}
+        onCreateDraft={novo => {
+          const placa = novo.placa.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (veiculos.some(v => v.placa.toUpperCase().replace(/[^A-Z0-9]/g, '') === placa))
+            return 'Já existe um veículo com esta placa no cadastro da transportadora.';
+          setVeiculos(prev => [...prev, {
+            _key: nextKey(), veiculoId: 0, placa: novo.placa, modelo: novo.modelo,
+            marca: novo.marca, ano: novo.ano, novo,
+          }]);
+          setShowVeiculoModal(false);
+          return undefined;
+        }}
+        onClose={() => setShowVeiculoModal(false)}
+        onSelect={(veiculoId, _placa, modelo, marca, ano) => {
+          setVeiculos(prev => [...prev, { _key: nextKey(), veiculoId, placa: '', pendente: true, modelo, marca, ano }]);
+          setShowVeiculoModal(false);
+        }}
+      />
+    , document.body)}
 
   </>
 );

@@ -19,10 +19,14 @@ public class CargoService
 
     public async Task<Cargo> CreateAsync(CreateCargoDto dto)
     {
+        var nome = dto.NomeCargo.Trim();
+        var setor = dto.Setor?.Trim() ?? "";
+        if (await _repository.NomeSetorExistsAsync(nome, setor))
+            throw new InvalidOperationException("Já existe um cargo com este nome no mesmo setor.");
         var cargo = new Cargo
         {
-            NomeCargo = dto.NomeCargo,
-            Setor = dto.Setor,
+            NomeCargo = nome,
+            Setor = setor,
             SalarioBase = dto.SalarioBase,
             ExigeCnh = dto.ExigeCnh,
             Ativo = dto.Ativo
@@ -39,8 +43,12 @@ public class CargoService
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        cargo.NomeCargo = dto.NomeCargo;
-        cargo.Setor = dto.Setor;
+        var nome = dto.NomeCargo.Trim();
+        var setor = dto.Setor?.Trim() ?? "";
+        if (await _repository.NomeSetorExistsAsync(nome, setor, id))
+            throw new InvalidOperationException("Já existe um cargo com este nome no mesmo setor.");
+        cargo.NomeCargo = nome;
+        cargo.Setor = setor;
         cargo.SalarioBase = dto.SalarioBase;
         cargo.ExigeCnh = dto.ExigeCnh;
         cargo.Ativo = dto.Ativo;

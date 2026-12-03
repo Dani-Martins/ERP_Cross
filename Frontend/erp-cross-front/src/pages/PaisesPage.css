@@ -520,6 +520,10 @@
   max-width: 680px;
 }
 
+.modal.modal-veiculo-form {
+  max-width: 560px;
+}
+
 .modal.modal-cargo {
   max-width: 560px;
 }
@@ -2029,6 +2033,94 @@
 .nota-identificacao-row .nota-modelo-field input,
 .nota-identificacao-row .nota-serie-field input {
   box-sizing: border-box;
+}
+
+.form-row.transportadora-contato-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.transportadora-contato-row > .transportadora-telefone-field {
+  flex: 0 1 145px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.transportadora-contato-row > .transportadora-email-field {
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 380px;
+}
+
+.transportadora-contato-row input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-row.transportadora-documentos-row,
+.form-row.transportadora-endereco-row,
+.form-row.transportadora-numero-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.transportadora-documentos-row > .form-group,
+.transportadora-endereco-row > .form-group,
+.transportadora-numero-row > .form-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.transportadora-documentos-row > .transportadora-cpf-field { flex: 0 1 160px; }
+.transportadora-documentos-row > .transportadora-rg-field { flex: 0 1 145px; }
+.transportadora-documentos-row > .transportadora-cnpj-field { flex: 0 1 185px; }
+.transportadora-documentos-row > .transportadora-ie-field { flex: 0 1 160px; }
+.transportadora-endereco-row > .transportadora-cep-field { flex: 0 1 135px; }
+.transportadora-endereco-row > .transportadora-endereco-field { flex: 1 1 320px; max-width: 380px; }
+.transportadora-numero-row > .transportadora-numero-field { flex: 0 1 88px; }
+.transportadora-numero-row > .transportadora-complemento-field { flex: 0 1 216px; }
+
+.transportadora-documentos-row input,
+.transportadora-endereco-row input,
+.transportadora-numero-row input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-group.transportadora-placa-field input {
+  width: 130px;
+  box-sizing: border-box;
+}
+
+.form-row.veiculo-dados-row {
+  grid-template-columns: repeat(2, minmax(0, 200px));
+}
+
+.form-row.veiculo-placa-ano-row {
+  grid-template-columns: minmax(0, 130px) minmax(0, 100px);
+}
+
+.veiculo-dados-row > .form-group {
+  min-width: 0;
+}
+
+.veiculo-dados-row input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .form-row.veiculo-dados-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-row.veiculo-transportadora-row:has(> .lookup-code-group) {
+    flex-wrap: wrap;
+  }
+
+  .form-row.veiculo-transportadora-row:has(> .lookup-code-group) > .produto-classificacao-value-field {
+    flex-basis: 100%;
+  }
 }
 
 .form-row.transportadora-bairro-cidade-row {

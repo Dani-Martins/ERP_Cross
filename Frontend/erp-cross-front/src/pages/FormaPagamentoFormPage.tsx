@@ -8,9 +8,11 @@ import './PaisesPage.css';
 
 const EMPTY: FormaPagamentoCreate = { nomeFormaPagamento: '', aceitaParcela: false, ativo: true };
 
-export default function FormaPagamentoFormPage({ formaId, onClose }: { formaId?: number; onClose?: () => void } = {}) {
+export default function FormaPagamentoFormPage({ formaId, onClose, onCreated }: {
+  formaId?: number; onClose?: () => void; onCreated?: (id: number, nome: string) => void;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = formaId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : formaId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -53,7 +55,11 @@ export default function FormaPagamentoFormPage({ formaId, onClose }: { formaId?:
       if (isEdit) {
         await FormaPagamentoService.update(Number(id), form);
       } else {
-        await FormaPagamentoService.create(form);
+        const res = await FormaPagamentoService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomeFormaPagamento);
+          return;
+        }
       }
       if (onClose) onClose();
       else navigate('/formas-pagamento');

@@ -1,5 +1,6 @@
 #nullable enable
 using ERP_Cross.API.Entities;
+using ERP_Cross.API.Errors;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Repositories;
 using System.Data;
@@ -11,6 +12,12 @@ public class MatriculaService(MatriculaRepository repository, PlanoRepository pl
 {
     public Task<IEnumerable<Matricula>> GetAllAsync() => repository.GetAllAsync();
     public Task<Matricula?> GetByIdAsync(int id) => repository.GetByIdAsync(id);
+
+    public async Task ValidarPeriodoAsync(int clienteId, Matricula matricula, IDbTransaction transaction, int? excludeId = null)
+    {
+        if (await repository.PossuiSobreposicaoAsync(clienteId, matricula.PlanoId, matricula.DataInicio, matricula.DataFim, excludeId, transaction))
+            throw new ConflitoCadastroException("O cliente já possui uma matrícula deste plano em um período sobreposto.");
+    }
 
     public async Task<Matricula> CreateManualAsync(CreateMatriculaManualDto dto)
     {
@@ -53,6 +60,7 @@ public class MatriculaService(MatriculaRepository repository, PlanoRepository pl
                 DuracaoMeses = plano.DuracaoMeses, Valor = total,
                 DataInicio = dto.DataInicio.Date, DataFim = Matricula.CalcularDataFim(dto.DataInicio, plano.DuracaoMeses)
             };
+            await ValidarPeriodoAsync(dto.ClienteId, matricula, transaction);
             matricula.Id = await repository.InsertManualAsync(matricula, transaction);
             var emissao = DateTime.Today;
             decimal acumulado = 0;

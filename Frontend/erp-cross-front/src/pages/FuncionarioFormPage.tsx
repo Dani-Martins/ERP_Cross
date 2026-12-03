@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { AxiosError } from 'axios';
 import { Search, UserCircle } from 'lucide-react';
@@ -1173,7 +1174,7 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
 
         </div>
 
-        {showCidadeModal && (
+        {showCidadeModal && createPortal(
 
             <CidadeLookupModal
                 zBase={1001}
@@ -1198,9 +1199,9 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
 
             />
 
-        )}
+        , document.body)}
 
-        {showCargoModal && (
+        {showCargoModal && createPortal(
 
             <CargoLookupModal
                 zBase={1001}
@@ -1225,7 +1226,7 @@ export default function FuncionarioFormPage({ funcionarioId, onClose }: { funcio
 
             />
 
-        )}
+        , document.body)}
 
     </>
 

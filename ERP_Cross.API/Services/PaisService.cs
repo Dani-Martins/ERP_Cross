@@ -26,16 +26,18 @@ public class PaisService
 
     public async Task<Pais> CreateAsync(CreatePaisDto dto)
     {
-        if (await _repository.NomeExistsAsync(dto.NomePais))
-            throw new InvalidOperationException($"Já existe um país cadastrado com o nome '{dto.NomePais}'.");
+        var nome = dto.NomePais.Trim();
+        var sigla = dto.Sigla.Trim();
+        if (await _repository.NomeExistsAsync(nome))
+            throw new InvalidOperationException($"Já existe um país cadastrado com o nome '{nome}'.");
 
-        if (await _repository.SiglaExistsAsync(dto.Sigla))
-            throw new InvalidOperationException($"Já existe um país cadastrado com a sigla '{dto.Sigla}'.");
+        if (await _repository.SiglaExistsAsync(sigla))
+            throw new InvalidOperationException($"Já existe um país cadastrado com a sigla '{sigla}'.");
 
         var pais = new Pais
         {
-            NomePais = dto.NomePais,
-            Sigla = dto.Sigla,
+            NomePais = nome,
+            Sigla = sigla,
             Ddi = dto.Ddi,
             Ativo = dto.Ativo
         };
@@ -46,20 +48,22 @@ public class PaisService
 
     public async Task<bool> UpdateAsync(int id, UpdatePaisDto dto)
     {
+        var nome = dto.NomePais.Trim();
+        var sigla = dto.Sigla.Trim();
         var pais = await _repository.GetByIdAsync(id);
         if (pais == null) return false;
 
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        if (await _repository.NomeExistsAsync(dto.NomePais, excludeId: id))
-            throw new InvalidOperationException($"Já existe um país cadastrado com o nome '{dto.NomePais}'.");
+        if (await _repository.NomeExistsAsync(nome, excludeId: id))
+            throw new InvalidOperationException($"Já existe um país cadastrado com o nome '{nome}'.");
 
-        if (await _repository.SiglaExistsAsync(dto.Sigla, excludeId: id))
-            throw new InvalidOperationException($"Já existe um país cadastrado com a sigla '{dto.Sigla}'.");
+        if (await _repository.SiglaExistsAsync(sigla, excludeId: id))
+            throw new InvalidOperationException($"Já existe um país cadastrado com a sigla '{sigla}'.");
 
-        pais.NomePais = dto.NomePais;
-        pais.Sigla = dto.Sigla;
+        pais.NomePais = nome;
+        pais.Sigla = sigla;
         pais.Ddi = dto.Ddi;
         pais.Ativo = dto.Ativo;
 

@@ -1,5 +1,6 @@
 #nullable enable
 using ERP_Cross.API.Entities;
+using ERP_Cross.API.Errors;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +28,10 @@ public class MatriculaController(MatriculaService service) : ControllerBase
         {
             var matricula = await service.CreateManualAsync(dto);
             return CreatedAtAction(nameof(GetById), new { id = matricula.Id }, matricula);
+        }
+        catch (ConflitoCadastroException ex)
+        {
+            return Conflict(new { message = ex.Message });
         }
         catch (ArgumentException ex)
         {

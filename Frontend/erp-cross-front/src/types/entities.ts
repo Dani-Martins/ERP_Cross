@@ -821,6 +821,9 @@ export interface TransportadoraCreate {
   tipoPessoa: string;
   idCondicaoPagamento: number;
   ativo: boolean;
+  veiculos?: { veiculoOrigemId: number; placa: string }[];
+  veiculosNovos?: Omit<VeiculoCreate, 'transportadoraId'>[];
+  veiculosRemover?: number[];
 }
 
 export type TransportadoraUpdate = TransportadoraCreate;
@@ -835,6 +838,8 @@ export interface VeiculoView {
   ano: number;
   descricao?: string;
   transportadoraId: number;
+  vinculoId?: number;
+  vinculoPrincipal?: boolean;
   ativo: boolean;
   dataCriacao: string;
   dataAtualizacao: string;

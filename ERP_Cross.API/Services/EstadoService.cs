@@ -26,16 +26,18 @@ public class EstadoService
 
     public async Task<Estado> CreateAsync(CreateEstadoDto dto)
     {
-        if (await _repository.NomeExistsAsync(dto.NomeEstado, dto.IdPais))
-            throw new InvalidOperationException($"Já existe um estado com o nome '{dto.NomeEstado}' cadastrado para este país.");
+        var nome = dto.NomeEstado.Trim();
+        var uf = dto.Uf.Trim();
+        if (await _repository.NomeExistsAsync(nome, dto.IdPais))
+            throw new InvalidOperationException($"Já existe um estado com o nome '{nome}' cadastrado para este país.");
 
-        if (await _repository.UfExistsAsync(dto.Uf, dto.IdPais))
-            throw new InvalidOperationException($"J\u00e1 existe um estado com a UF '{dto.Uf}' cadastrado para este pa\u00eds.");
+        if (await _repository.UfExistsAsync(uf, dto.IdPais))
+            throw new InvalidOperationException($"J\u00e1 existe um estado com a UF '{uf}' cadastrado para este pa\u00eds.");
 
         var estado = new Estado
         {
-            NomeEstado = dto.NomeEstado,
-            Uf = dto.Uf,
+            NomeEstado = nome,
+            Uf = uf,
             IdPais = dto.IdPais,
             Ativo = dto.Ativo
         };
@@ -46,20 +48,22 @@ public class EstadoService
 
     public async Task<bool> UpdateAsync(int id, UpdateEstadoDto dto)
     {
+        var nome = dto.NomeEstado.Trim();
+        var uf = dto.Uf.Trim();
         var estado = await _repository.GetByIdAsync(id);
         if (estado == null) return false;
 
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        if (await _repository.NomeExistsAsync(dto.NomeEstado, dto.IdPais, excludeId: id))
-            throw new InvalidOperationException($"Já existe um estado com o nome '{dto.NomeEstado}' cadastrado para este país.");
+        if (await _repository.NomeExistsAsync(nome, dto.IdPais, excludeId: id))
+            throw new InvalidOperationException($"Já existe um estado com o nome '{nome}' cadastrado para este país.");
 
-        if (await _repository.UfExistsAsync(dto.Uf, dto.IdPais, excludeId: id))
-            throw new InvalidOperationException($"J\u00e1 existe um estado com a UF '{dto.Uf}' cadastrado para este pa\u00eds.");
+        if (await _repository.UfExistsAsync(uf, dto.IdPais, excludeId: id))
+            throw new InvalidOperationException($"J\u00e1 existe um estado com a UF '{uf}' cadastrado para este pa\u00eds.");
 
-        estado.NomeEstado = dto.NomeEstado;
-        estado.Uf = dto.Uf;
+        estado.NomeEstado = nome;
+        estado.Uf = uf;
         estado.IdPais = dto.IdPais;
         estado.Ativo = dto.Ativo;
 

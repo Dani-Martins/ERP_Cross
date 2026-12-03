@@ -3,13 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Truck, Pencil } from 'lucide-react';
 import { TransportadoraService } from '../services/transportadoraService';
 import type { TransportadoraView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 import './PaisesPage.css';
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
-}
 
 export default function TransportadoraViewPage({ transportadoraId, onClose, onEdit }: { transportadoraId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
   const routeParams = useParams<{ id: string }>();

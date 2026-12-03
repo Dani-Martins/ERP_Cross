@@ -1124,7 +1124,7 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
 
       </div>
 
-      {showFornecedorModal && (
+      {showFornecedorModal && createPortal(
         <FornecedorLookupModal
           onClose={() => setShowFornecedorModal(false)}
           onSelect={(id, nome, idCondicaoPagamento, nomeCondicaoPagamento, idTransportadora, nomeTransportadoraSelecionada) => {
@@ -1141,23 +1141,24 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
             setShowFornecedorModal(false);
           }}
         />
-      )}
+      , document.body)}
 
-      {showTransportadoraModal && (
+      {showTransportadoraModal && createPortal(
         <TransportadoraLookupModal
           onClose={() => setShowTransportadoraModal(false)}
           onSelect={(id, nome) => {
-            setForm({
-              ...form,
-              transportadoraId: id
-            });
+            setForm(current => ({
+              ...current,
+              transportadoraId: id,
+              placaVeiculo: current.transportadoraId === id ? current.placaVeiculo : '',
+            }));
             setNomeTransportadora(nome);
             setShowTransportadoraModal(false);
           }}
         />
-      )}
+      , document.body)}
 
-      {showCondicaoModal && (
+      {showCondicaoModal && createPortal(
         <CondicaoPagamentoLookupModal
           onClose={() =>
             setShowCondicaoModal(false)
@@ -1174,9 +1175,9 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
             setShowCondicaoModal(false);
           }}
         />
-      )}
+      , document.body)}
 
-      {showProdutoModal && (
+      {showProdutoModal && createPortal(
         <ProdutoLookupModal
           tipo="compra"
           onClose={() => setShowProdutoModal(false)}
@@ -1195,17 +1196,18 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
             setShowProdutoModal(false);
           }}
         />
-      )}
+      , document.body)}
 
-      {showVeiculoModal && (
+      {showVeiculoModal && createPortal(
         <VeiculoLookupModal
+          transportadoraId={form.transportadoraId}
           onClose={() => setShowVeiculoModal(false)}
           onSelect={(_, placa) => {
             setForm({ ...form, placaVeiculo: placa });
             setShowVeiculoModal(false);
           }}
         />
-      )}
+      , document.body)}
 
       {descontoFocado !== null && descontoTooltipPos && produtos[descontoFocado] && createPortal(
         <div

@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { X, Search, Plus } from 'lucide-react';
-import axios from 'axios';
 import type { VeiculoView } from '../types/entities';
+import { VeiculoService } from '../services/veiculoService';
 import VeiculoCreateModal from './VeiculoCreateModal';
 import '../pages/PaisesPage.css';
 
 interface Props {
   transportadoraId: number;
-  onSelect: (id: number, placa: string, modelo: string, marca: string, ano: number | null) => void;
+  onSelect: (id: number, modelo: string, marca: string, ano: number | null) => void;
+  onCreated: (id: number, placa: string, modelo: string, marca: string, ano: number | null) => void;
   onClose: () => void;
   zBase?: number;
 }
@@ -15,30 +16,25 @@ interface Props {
 export default function VeiculosByTransportadoraLookupModal({
   transportadoraId,
   onSelect,
+  onCreated,
   onClose,
   zBase = 1000
 }: Props) {
   const [all, setAll] = useState<VeiculoView[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
-    if (!transportadoraId) {
-      setLoading(false);
-      return;
-    }
-
-    axios
-      .get<VeiculoView[]>(`http://localhost:5000/api/veiculo/transportadora/${transportadoraId}`)
+    VeiculoService.getAll()
       .then(res => setAll(res.data.filter(v => v.ativo)))
-      .catch(() => setAll([]))
+      .catch(() => setError('Não foi possível carregar os veículos.'))
       .finally(() => setLoading(false));
-  }, [transportadoraId]);
+  }, []);
 
   const filtered = search
     ? all.filter(v =>
-        v.placa.toLowerCase().includes(search.toLowerCase()) ||
         v.modelo.toLowerCase().includes(search.toLowerCase()) ||
         v.marca?.toLowerCase().includes(search.toLowerCase())
       )
@@ -46,7 +42,7 @@ export default function VeiculosByTransportadoraLookupModal({
 
   function handleCreated(id: number, placa: string, modelo: string, marca: string, ano: number | null) {
     setShowCreate(false);
-    onSelect(id, placa, modelo, marca, ano);
+    onCreated(id, placa, modelo, marca, ano);
   }
 
   return (
@@ -64,7 +60,7 @@ export default function VeiculosByTransportadoraLookupModal({
               <Search size={15} className="lookup-search-icon" />
               <input
                 type="text"
-                placeholder="Pesquisar por placa, modelo ou marca..."
+                placeholder="Pesquisar por modelo ou marca..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 autoFocus
@@ -72,14 +68,15 @@ export default function VeiculosByTransportadoraLookupModal({
             </div>
             {loading ? (
               <div className="table-loading">Carregando...</div>
+            ) : error ? (
+              <div className="table-empty" role="alert">{error}</div>
             ) : filtered.length === 0 ? (
-              <div className="table-empty">Nenhum veículo encontrado nesta transportadora.</div>
+              <div className="table-empty">Nenhum veículo encontrado.</div>
             ) : (
               <div className="lookup-table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>PLACA</th>
                       <th>MODELO</th>
                       <th>MARCA</th>
                       <th>ANO</th>
@@ -89,9 +86,6 @@ export default function VeiculosByTransportadoraLookupModal({
                   <tbody>
                     {filtered.map(v => (
                       <tr key={v.id}>
-                        <td className="col-name" style={{ fontWeight: 'bold' }}>
-                          {v.placa}
-                        </td>
                         <td>{v.modelo}</td>
                         <td>{v.marca || '—'}</td>
                         <td style={{ textAlign: 'center' }}>{v.ano}</td>
@@ -99,7 +93,7 @@ export default function VeiculosByTransportadoraLookupModal({
                           <button
                             className="btn-select"
                             onClick={() =>
-                              onSelect(v.id, v.placa, v.modelo, v.marca ?? '', v.ano ?? null)
+                              onSelect(v.id, v.modelo, v.marca ?? '', v.ano ?? null)
                             }
                           >
                             Selecionar
@@ -132,6 +126,7 @@ export default function VeiculosByTransportadoraLookupModal({
           defaultTransportadoraId={transportadoraId}
           onClose={() => setShowCreate(false)}
           onCreated={handleCreated}
+          zBase={zBase + 100}
         />
       )}
     </>

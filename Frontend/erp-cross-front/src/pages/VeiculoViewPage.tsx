@@ -3,13 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Car, Pencil } from 'lucide-react';
 import { VeiculoService } from '../services/veiculoService';
 import type { VeiculoView } from '../types/entities';
+import { formatDate } from '../utils/formatting';
 import './PaisesPage.css';
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR');
-}
 
 export default function VeiculoViewPage({ veiculoId, onClose, onEdit }: { veiculoId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
   const routeParams = useParams<{ id: string }>();

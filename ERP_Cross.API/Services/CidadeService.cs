@@ -26,12 +26,13 @@ public class CidadeService
 
     public async Task<Cidade> CreateAsync(CreateCidadeDto dto)
     {
-        if (await _repository.NomeExistsAsync(dto.NomeCidade, dto.IdEstado))
-            throw new InvalidOperationException($"Já existe uma cidade '{dto.NomeCidade}' cadastrada para este estado.");
+        var nome = dto.NomeCidade.Trim();
+        if (await _repository.NomeExistsAsync(nome, dto.IdEstado))
+            throw new InvalidOperationException($"Já existe uma cidade '{nome}' cadastrada para este estado.");
 
         var cidade = new Cidade
         {
-            NomeCidade = dto.NomeCidade,
+            NomeCidade = nome,
             Ddd = dto.Ddd,
             IdEstado = dto.IdEstado,
             Ativo = dto.Ativo
@@ -43,16 +44,17 @@ public class CidadeService
 
     public async Task<bool> UpdateAsync(int id, UpdateCidadeDto dto)
     {
+        var nome = dto.NomeCidade.Trim();
         var cidade = await _repository.GetByIdAsync(id);
         if (cidade == null) return false;
 
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
 
-        if (await _repository.NomeExistsAsync(dto.NomeCidade, dto.IdEstado, excludeId: id))
-            throw new InvalidOperationException($"Já existe uma cidade '{dto.NomeCidade}' cadastrada para este estado.");
+        if (await _repository.NomeExistsAsync(nome, dto.IdEstado, excludeId: id))
+            throw new InvalidOperationException($"Já existe uma cidade '{nome}' cadastrada para este estado.");
 
-        cidade.NomeCidade = dto.NomeCidade;
+        cidade.NomeCidade = nome;
         cidade.Ddd = dto.Ddd;
         cidade.IdEstado = dto.IdEstado;
         cidade.Ativo = dto.Ativo;

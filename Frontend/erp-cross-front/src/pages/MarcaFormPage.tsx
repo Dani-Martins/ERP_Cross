@@ -12,9 +12,11 @@ const EMPTY: MarcaCreate = {
   ativo: true,
 };
 
-export default function MarcaFormPage({ marcaId, onClose }: { marcaId?: number; onClose?: () => void } = {}) {
+export default function MarcaFormPage({ marcaId, onClose, onCreated }: {
+  marcaId?: number; onClose?: () => void; onCreated?: (id: number, nome: string) => void;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = marcaId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : marcaId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = !!id;
 
@@ -66,7 +68,11 @@ export default function MarcaFormPage({ marcaId, onClose }: { marcaId?: number; 
       if (isEdit) {
         await MarcaService.update(Number(id), form);
       } else {
-        await MarcaService.create(form);
+        const res = await MarcaService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomeMarca);
+          return;
+        }
       }
       if (onClose) onClose();
     else navigate('/marcas');

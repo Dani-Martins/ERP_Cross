@@ -33,6 +33,11 @@ public class FornecedorRepository
     public async Task<Fornecedor?> GetByIdAsync(int id)
         => await _connection.QueryFirstOrDefaultAsync<Fornecedor>($"SELECT {SelectColumns} {FromJoin} WHERE f.Id = @Id", new { Id = id });
 
+    public async Task<bool> CpfCnpjExistsAsync(string cpfCnpj, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(1) FROM Fornecedores WHERE REGEXP_REPLACE(CpfCnpj, '[^0-9]', '') = REGEXP_REPLACE(@CpfCnpj, '[^0-9]', '') AND (@ExcludeId IS NULL OR Id != @ExcludeId)",
+            new { CpfCnpj = cpfCnpj, ExcludeId = excludeId }) > 0;
+
     public async Task<int> InsertAsync(Fornecedor f)
     {
         const string sql = @"

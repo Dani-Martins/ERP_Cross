@@ -80,7 +80,7 @@ public class ClienteRepository
 
     public async Task<bool> CpfCnpjExistsAsync(string cpfCnpj, int? excludeId = null)
     {
-        const string sql = "SELECT COUNT(1) FROM Clientes WHERE CpfCnpj = @CpfCnpj AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
+        const string sql = "SELECT COUNT(1) FROM Clientes WHERE REGEXP_REPLACE(CpfCnpj, '[^0-9]', '') = REGEXP_REPLACE(@CpfCnpj, '[^0-9]', '') AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
         var count = await _connection.ExecuteScalarAsync<int>(sql, new { CpfCnpj = cpfCnpj, ExcludeId = excludeId });
         return count > 0;
     }

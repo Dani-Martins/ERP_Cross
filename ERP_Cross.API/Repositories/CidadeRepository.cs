@@ -37,7 +37,7 @@ public class CidadeRepository
 
     public async Task<bool> NomeExistsAsync(string nomeCidade, int idEstado, int? excludeId = null)
     {
-        const string sql = "SELECT COUNT(1) FROM Cidades WHERE NomeCidade = @NomeCidade AND IdEstado = @IdEstado AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
+        const string sql = "SELECT COUNT(1) FROM Cidades WHERE TRIM(NomeCidade) = @NomeCidade AND IdEstado = @IdEstado AND (@ExcludeId IS NULL OR Id != @ExcludeId)";
         var count = await _connection.ExecuteScalarAsync<int>(sql, new { NomeCidade = nomeCidade, IdEstado = idEstado, ExcludeId = excludeId });
         return count > 0;
     }

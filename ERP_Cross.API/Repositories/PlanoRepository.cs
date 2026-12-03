@@ -24,6 +24,13 @@ public class PlanoRepository
                 + (transaction != null ? " FOR UPDATE" : ""),
             new { Id = id }, transaction);
 
+    public async Task<bool> NomeDuracaoExistsAsync(string nome, int duracaoMeses, int? excludeId = null, IDbTransaction? transaction = null)
+        => await _connection.ExecuteScalarAsync<bool>(
+            @"SELECT EXISTS(SELECT 1 FROM Planos
+              WHERE TRIM(NomePlano) = @Nome AND DuracaoMeses = @DuracaoMeses
+                AND (@ExcludeId IS NULL OR Id <> @ExcludeId))",
+            new { Nome = nome, DuracaoMeses = duracaoMeses, ExcludeId = excludeId }, transaction);
+
     public async Task<long?> GetProximoIdAsync()
         => await _connection.ExecuteScalarAsync<long?>(
             @"SELECT AUTO_INCREMENT FROM information_schema.TABLES

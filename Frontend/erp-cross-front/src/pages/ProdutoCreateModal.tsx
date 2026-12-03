@@ -94,7 +94,8 @@ export default function ProdutoCreateModal({ onCreated, onClose, zBase = 1000 }:
       onCreated(res.data.id, form.nomeProduto, form.unidadeId, nomeUnidade, form.precoVenda, form.custoCompra);
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
-      setError(axiosErr.response?.status === 400 ? axiosErr.response.data?.message ?? 'Erro ao salvar.' : 'Erro ao salvar.');
+      setError(axiosErr.response?.status === 400 || axiosErr.response?.status === 409
+        ? axiosErr.response.data?.message ?? 'Erro ao salvar.' : 'Erro ao salvar.');
       setSaving(false);
     }
   }

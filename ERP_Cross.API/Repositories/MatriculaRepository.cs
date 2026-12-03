@@ -21,6 +21,27 @@ public class MatriculaRepository(IDbConnection connection)
     public async Task<Matricula?> GetByIdAsync(int id, IDbTransaction? transaction = null)
         => await connection.QueryFirstOrDefaultAsync<Matricula>(SelectSql + " WHERE m.Id = @Id", new { Id = id }, transaction);
 
+    public async Task<bool> BloquearClienteAsync(int clienteId, IDbTransaction transaction)
+        => await connection.QueryFirstOrDefaultAsync<int?>(
+            "SELECT Id FROM Clientes WHERE Id = @ClienteId FOR UPDATE", new { ClienteId = clienteId }, transaction) != null;
+
+    public async Task<Matricula?> GetByNotaVendaIdAsync(long notaVendaId, IDbTransaction transaction)
+        => await connection.QueryFirstOrDefaultAsync<Matricula>(
+            "SELECT Id, PlanoId, DataInicio, DataFim FROM matriculas WHERE NotaVendaId = @NotaVendaId FOR UPDATE",
+            new { NotaVendaId = notaVendaId }, transaction);
+
+    public async Task<bool> PossuiSobreposicaoAsync(int clienteId, int planoId, DateTime inicio, DateTime fim, int? excludeId, IDbTransaction transaction)
+        => await connection.QueryFirstOrDefaultAsync<int?>(@"
+            SELECT m.Id FROM matriculas m
+            LEFT JOIN notavenda n ON n.Id = m.NotaVendaId
+            WHERE COALESCE(m.ClienteId, n.ClienteId) = @ClienteId
+              AND m.PlanoId = @PlanoId
+              AND m.DataInicio <= @Fim AND m.DataFim >= @Inicio
+              AND (@ExcludeId IS NULL OR m.Id <> @ExcludeId)
+              AND (m.NotaVendaId IS NULL OR (n.Ativo = 1 AND UPPER(COALESCE(n.Status, '')) <> 'CANCELADO'))
+            LIMIT 1 FOR UPDATE",
+            new { ClienteId = clienteId, PlanoId = planoId, Inicio = inicio.Date, Fim = fim.Date, ExcludeId = excludeId }, transaction) != null;
+
     public async Task InsertAsync(Matricula matricula, IDbTransaction transaction)
         => await connection.ExecuteAsync(@"
             INSERT INTO matriculas (NotaVendaId, PlanoId, NomePlano, DuracaoMeses, Valor, DataInicio, DataFim)

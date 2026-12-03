@@ -15,9 +15,13 @@ const EMPTY: CargoCreate = {
   ativo: true,
 };
 
-export default function CargoFormPage({ cargoId, onClose }: { cargoId?: number; onClose?: () => void } = {}) {
+export default function CargoFormPage({ cargoId, onClose, onCreated }: {
+  cargoId?: number;
+  onClose?: () => void;
+  onCreated?: (id: number, nome: string) => void;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = cargoId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : cargoId?.toString() ?? routeParams.id;
 
   const navigate = useNavigate();
 
@@ -87,7 +91,11 @@ export default function CargoFormPage({ cargoId, onClose }: { cargoId?: number; 
       if (isEdit) {
         await CargoService.update(Number(id), form);
       } else {
-        await CargoService.create(form);
+        const res = await CargoService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomeCargo);
+          return;
+        }
       }
 
       if (onClose) onClose();

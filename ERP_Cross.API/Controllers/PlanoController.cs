@@ -1,8 +1,10 @@
 #nullable enable
 using ERP_Cross.API.Entities;
+using ERP_Cross.API.Errors;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace ERP_Cross.API.Controllers;
 
@@ -28,8 +30,14 @@ public class PlanoController(PlanoService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Plano>> Create([FromBody] CreatePlanoDto dto)
     {
-        var plano = await service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = plano.Id }, plano);
+        try
+        {
+            var plano = await service.CreateAsync(dto);
+            return CreatedAtAction(nameof(GetById), new { id = plano.Id }, plano);
+        }
+        catch (ConflitoCadastroException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_planos_nome_duracao"))
+        { return Conflict(new { message = "Já existe um plano com este nome e duração." }); }
     }
 
     [HttpPut("{id:int}")]
@@ -37,6 +45,8 @@ public class PlanoController(PlanoService service) : ControllerBase
     {
         try { return await service.UpdateAsync(id, dto) ? NoContent() : NotFound(); }
         catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_planos_nome_duracao"))
+        { return Conflict(new { message = "Já existe um plano com este nome e duração." }); }
     }
 
     [HttpDelete("{id:int}")]

@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Truck } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { TransportadoraService } from '../services/transportadoraService';
 import type { TransportadoraView } from '../types/entities';
 import TransportadoraFormPage from './TransportadoraFormPage';
 import TransportadoraViewPage from './TransportadoraViewPage';
+import { maskDoc } from '../utils/formatting';
 import './PaisesPage.css';
-
-/** Mascara CNPJ → 12.345.678/****-** */
-function maskCnpj(cnpj: string): string {
-  const d = cnpj.replace(/\D/g, '');
-  if (d.length === 14) {
-    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/****-**`;
-  }
-  return cnpj;
-}
 
 export default function TransportadoraPage() {
   const [transportadoras, setTransportadoras] = useState<TransportadoraView[]>([]);
@@ -27,6 +20,7 @@ export default function TransportadoraPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -51,6 +45,7 @@ export default function TransportadoraPage() {
 
   const filtered = transportadoras.filter((t) => {
     const matchSearch =
+      t.id.toString().includes(search) ||
       t.nome.toLowerCase().includes(search.toLowerCase()) ||
       (t.nomeFantasia ?? '').toLowerCase().includes(search.toLowerCase()) ||
       t.cpfCnpj.includes(search);
@@ -63,12 +58,15 @@ export default function TransportadoraPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await TransportadoraService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a transportadora. Tente novamente.'
+        : 'Não foi possível excluir a transportadora. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -99,7 +97,7 @@ export default function TransportadoraPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome ou CNPJ..."
+              placeholder="Buscar por ID, nome ou CPF/CNPJ..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -129,7 +127,7 @@ export default function TransportadoraPage() {
                 <th>#</th>
                 <th>Transportadora</th>
                 <th>Nome Fantasia</th>
-                <th>CNPJ</th>
+                <th>CPF/CNPJ</th>
                 <th>Cidade</th>
                 <th>Status</th>
                 <th className="col-actions">Ações</th>
@@ -143,7 +141,7 @@ export default function TransportadoraPage() {
                     {transportadora.nome}
                   </td>
                   <td>{transportadora.nomeFantasia || '—'}</td>
-                  <td>{maskCnpj(transportadora.cpfCnpj)}</td>
+                  <td>{maskDoc(transportadora.cpfCnpj, transportadora.cpfCnpj.replace(/\D/g, '').length === 11)}</td>
                   <td>{transportadora.nomeCidade || '—'}</td>
                   <td>
                     <span className={`status-badge ${transportadora.ativo ? 'status-active' : 'status-inactive'}`}>
@@ -168,7 +166,7 @@ export default function TransportadoraPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(transportadora.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(transportadora.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -211,6 +209,7 @@ export default function TransportadoraPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta transportadora? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

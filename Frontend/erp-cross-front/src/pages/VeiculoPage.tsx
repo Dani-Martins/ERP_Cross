@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, X, Eye, Pencil, Trash2, Car } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { VeiculoService } from '../services/veiculoService';
 import type { VeiculoView } from '../types/entities';
 import VeiculoFormPage from './VeiculoFormPage';
@@ -18,6 +19,7 @@ export default function VeiculoPage() {
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function load() {
     setLoading(true);
@@ -42,9 +44,10 @@ export default function VeiculoPage() {
 
   const filtered = veiculos.filter((v) => {
     const matchSearch =
+      v.id.toString().includes(search) ||
       v.placa.toLowerCase().includes(search.toLowerCase()) ||
       v.modelo.toLowerCase().includes(search.toLowerCase()) ||
-      v.marca.toLowerCase().includes(search.toLowerCase());
+      (v.marca ?? '').toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       statusFilter === 'todos' ||
       (statusFilter === 'ativos' ? v.ativo : !v.ativo);
@@ -54,12 +57,15 @@ export default function VeiculoPage() {
   async function handleDelete() {
     if (deleteId === null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await VeiculoService.delete(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir o veículo. Tente novamente.'
+        : 'Não foi possível excluir o veículo. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -90,7 +96,7 @@ export default function VeiculoPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por placa, modelo ou marca..."
+              placeholder="Buscar por ID, placa, modelo ou marca..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -157,7 +163,7 @@ export default function VeiculoPage() {
                     <button
                       className="btn-icon btn-delete"
                       title="Excluir"
-                      onClick={() => setDeleteId(veiculo.id)}
+                      onClick={() => { setDeleteError(''); setDeleteId(veiculo.id); }}
                     >
                       <Trash2 size={15} />
                     </button>
@@ -171,7 +177,7 @@ export default function VeiculoPage() {
 
       {(showCreate || editingId !== null || viewingId !== null) && (
         <div className="modal-overlay">
-          <div className="modal modal-form-page modal-veiculo" role="dialog" aria-modal="true">
+          <div className={`modal modal-form-page modal-veiculo${viewingId === null ? ' modal-veiculo-form' : ''}`} role="dialog" aria-modal="true">
             <div className="modal-header">
               <h2>{viewingId !== null ? 'Visualizar Veículo' : editingId !== null ? 'Editar Veículo' : 'Novo Veículo'}</h2>
               <button className="modal-close" type="button" aria-label="Fechar" onClick={fecharModal}><X size={18} /></button>
@@ -200,6 +206,7 @@ export default function VeiculoPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir este veículo? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

@@ -8,9 +8,11 @@ import './PaisesPage.css';
 
 const EMPTY_FORM: PaisCreate = { nomePais: '', sigla: '', ddi: '', ativo: true };
 
-export default function PaisFormPage({ paisId, onClose }: { paisId?: number; onClose?: () => void } = {}) {
+export default function PaisFormPage({ paisId, onClose, onCreated }: {
+  paisId?: number; onClose?: () => void; onCreated?: (id: number, nome: string) => void;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = paisId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : paisId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -53,7 +55,11 @@ export default function PaisFormPage({ paisId, onClose }: { paisId?: number; onC
       if (isEdit) {
         await PaisService.update(Number(id), form);
       } else {
-        await PaisService.create(form);
+        const res = await PaisService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomePais);
+          return;
+        }
       }
       if (onClose) onClose();
       else navigate('/paises');

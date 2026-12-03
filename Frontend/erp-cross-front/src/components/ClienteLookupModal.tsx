@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Search, Plus } from 'lucide-react';
 import { ClienteService } from '../services/clienteService';
 import type { ClienteView } from '../types/entities';
-import ClienteCreateModal from './ClienteCreateModal';
+import ClienteFormPage from '../pages/ClienteFormPage';
 import '../pages/PaisesPage.css';
 
 interface Props {
@@ -30,15 +30,9 @@ export default function ClienteLookupModal({ onSelect, onClose, zBase = 1000 }: 
     ? all.filter(c => c.nome.toLowerCase().includes(search.toLowerCase()))
     : all;
 
-  async function handleCreated(id: number, nome: string) {
+  function handleCreated(id: number, nome: string, idCondicaoPagamento?: number, nomeCondicaoPagamento?: string) {
     setShowCreate(false);
-    load();
-    try {
-      const res = await ClienteService.getById(id);
-      onSelect(id, nome, res.data.idCondicaoPagamento, res.data.nomeCondicaoPagamento);
-    } catch {
-      onSelect(id, nome);
-    }
+    onSelect(id, nome, idCondicaoPagamento, nomeCondicaoPagamento);
   }
 
   return (
@@ -100,11 +94,17 @@ export default function ClienteLookupModal({ onSelect, onClose, zBase = 1000 }: 
         </div>
       </div>
       {showCreate && (
-        <ClienteCreateModal
-          onCreated={handleCreated}
-          onClose={() => setShowCreate(false)}
-          zBase={zBase + 100}
-        />
+        <div className="modal-overlay" style={{ zIndex: zBase + 100 }} onClick={() => setShowCreate(false)}>
+          <div className="modal modal-form-page modal-cliente" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Novo Cliente</h2>
+              <button className="modal-close" type="button" aria-label="Fechar" onClick={() => setShowCreate(false)}><X size={18} /></button>
+            </div>
+            <div className="account-page-modal-body">
+              <ClienteFormPage onClose={() => setShowCreate(false)} onCreated={handleCreated} lookupZBase={zBase + 101} />
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

@@ -12,9 +12,11 @@ const EMPTY: UnidadeMedidaCreate = {
   ativo: true,
 };
 
-export default function UnidadeMedidaFormPage({ unidadeId, onClose }: { unidadeId?: number; onClose?: () => void } = {}) {
+export default function UnidadeMedidaFormPage({ unidadeId, onClose, onCreated }: {
+  unidadeId?: number; onClose?: () => void; onCreated?: (id: number, nome: string, sigla?: string) => void;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = unidadeId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : unidadeId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = !!id;
 
@@ -68,7 +70,11 @@ export default function UnidadeMedidaFormPage({ unidadeId, onClose }: { unidadeI
       if (isEdit) {
         await UnidadeMedidaService.update(Number(id), form);
       } else {
-        await UnidadeMedidaService.create(form);
+        const res = await UnidadeMedidaService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, res.data.nomeUnidade, res.data.sigla);
+          return;
+        }
       }
       if (onClose) onClose();
     else navigate('/unidades');

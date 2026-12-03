@@ -28,6 +28,11 @@ public class CargoRepository
         return await _connection.QueryFirstOrDefaultAsync<Cargo>(sql, new { Id = id });
     }
 
+    public async Task<bool> NomeSetorExistsAsync(string nome, string setor, int? excludeId = null)
+        => await _connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(1) FROM Cargos WHERE TRIM(NomeCargo) = @Nome AND TRIM(COALESCE(Setor, '')) = @Setor AND (@ExcludeId IS NULL OR Id != @ExcludeId)",
+            new { Nome = nome, Setor = setor, ExcludeId = excludeId }) > 0;
+
     public async Task<int> InsertAsync(Cargo cargo)
     {
         const string sql = @"

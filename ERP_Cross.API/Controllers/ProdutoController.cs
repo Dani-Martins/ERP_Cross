@@ -3,6 +3,7 @@ using ERP_Cross.API.Entities;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace ERP_Cross.API.Controllers;
 
@@ -26,8 +27,10 @@ public class ProdutoController(ProdutoService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ProdutoView>> Create(CreateProdutoDto dto)
     {
-        var item = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        try { var item = await _service.CreateAsync(dto); return CreatedAtAction(nameof(GetById), new { id = item.Id }, item); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_produto_codigo_barras"))
+        { return Conflict(new { message = "Já existe um produto com este código de barras." }); }
     }
 
     [HttpPut("{id:int}")]
@@ -41,6 +44,8 @@ public class ProdutoController(ProdutoService service) : ControllerBase
         {
             return Conflict(new { message = ex.Message });
         }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_produto_codigo_barras"))
+        { return Conflict(new { message = "Já existe um produto com este código de barras." }); }
     }
 
     [HttpDelete("{id:int}")]

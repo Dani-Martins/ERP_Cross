@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TrendingUp, Search } from 'lucide-react';
 import { ContaReceberService } from '../services/contasService';
@@ -505,28 +506,40 @@ export default function ContaReceberFormPage({ contaId, onClose }: { contaId?: n
       </div>
 
       {/* Lookup — Cliente */}
-      {showClienteLookup && (
+      {showClienteLookup && createPortal(
         <ClienteLookupModal
           onClose={() => setShowClienteLookup(false)}
-          onSelect={(id, _nome) => {
-            setSelectedCliente(clientes.find(c => c.id === id) || null);
-            setForm(prev => ({ ...prev, clienteId: id }));
-            setShowClienteLookup(false);
+          onSelect={async (id) => {
+            try {
+              const cliente = clientes.find(c => c.id === id) ?? (await ClienteService.getById(id)).data;
+              setSelectedCliente(cliente);
+              setForm(prev => ({ ...prev, clienteId: id }));
+              setShowClienteLookup(false);
+            } catch {
+              setError('Não foi possível carregar o cliente selecionado.');
+              setShowClienteLookup(false);
+            }
           }}
         />
-      )}
+      , document.body)}
 
       {/* Lookup — Forma de Pagamento */}
-      {showFormaLookup && (
+      {showFormaLookup && createPortal(
         <FormaPagamentoLookupModal
           onClose={() => setShowFormaLookup(false)}
-          onSelect={(id, _nome) => {
-            setSelectedForma(formas.find(f => f.id === id) || null);
-            setForm(prev => ({ ...prev, formaPagamentoId: id }));
-            setShowFormaLookup(false);
+          onSelect={async (id) => {
+            try {
+              const forma = formas.find(f => f.id === id) ?? (await FormaPagamentoService.getById(id)).data;
+              setSelectedForma(forma);
+              setForm(prev => ({ ...prev, formaPagamentoId: id }));
+              setShowFormaLookup(false);
+            } catch {
+              setError('Não foi possível carregar a forma de pagamento selecionada.');
+              setShowFormaLookup(false);
+            }
           }}
         />
-      )}
+      , document.body)}
     </>
   );
 }

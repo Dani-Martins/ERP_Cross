@@ -15,6 +15,8 @@ public class FornecedorService
 
     public async Task<Fornecedor> CreateAsync(CreateFornecedorDto dto)
     {
+        if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj))
+            throw new InvalidOperationException("Já existe um fornecedor cadastrado com este CPF/CNPJ.");
         var f = new Fornecedor
         {
             Nome = dto.Nome, NomeFantasia = dto.NomeFantasia, CpfCnpj = dto.CpfCnpj, RgIe = dto.RgIe,
@@ -33,6 +35,9 @@ public class FornecedorService
 
         if (!dto.Ativo)
             await ValidarExclusaoAsync(id);
+
+        if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj, id))
+            throw new InvalidOperationException("Já existe um fornecedor cadastrado com este CPF/CNPJ.");
 
         f.Nome = dto.Nome; f.NomeFantasia = dto.NomeFantasia; f.CpfCnpj = dto.CpfCnpj; f.RgIe = dto.RgIe;
         f.Contato2 = dto.Contato2; f.Celular = dto.Celular; f.Email = dto.Email;

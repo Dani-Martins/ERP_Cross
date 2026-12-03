@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { AxiosError } from 'axios';
 import { Package, Search } from 'lucide-react';
@@ -25,9 +26,14 @@ const EMPTY: ProdutoCreate = {
   ativo: true,
 };
 
-export default function ProdutoFormPage({ produtoId, onClose }: { produtoId?: number; onClose?: () => void } = {}) {
+export default function ProdutoFormPage({ produtoId, onClose, onCreated, lookupZBase = 1000 }: {
+  produtoId?: number;
+  onClose?: () => void;
+  onCreated?: (id: number, nome: string, unidadeId?: number, nomeUnidade?: string, precoVenda?: number, custoCompra?: number) => void;
+  lookupZBase?: number;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = produtoId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : produtoId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
 
   const isEdit = Boolean(id);
@@ -126,8 +132,13 @@ export default function ProdutoFormPage({ produtoId, onClose }: { produtoId?: nu
 
       if (isEdit)
         await ProdutoService.update(Number(id), form);
-      else
-        await ProdutoService.create(form);
+      else {
+        const res = await ProdutoService.create(form);
+        if (onCreated) {
+          onCreated(res.data.id, form.nomeProduto, form.unidadeId, nomeUnidade, form.precoVenda, form.custoCompra);
+          return;
+        }
+      }
 
       if (onClose) onClose();
       else navigate('/produtos');
@@ -482,8 +493,9 @@ export default function ProdutoFormPage({ produtoId, onClose }: { produtoId?: nu
         </form>
       </div>
 
-      {showCategoriaModal && (
+      {showCategoriaModal && createPortal(
         <CategoriaLookupModal
+          zBase={lookupZBase}
           onSelect={(id, nome) => {
             setForm({ ...form, categoriaId: id });
             setNomeCategoria(nome);
@@ -491,10 +503,11 @@ export default function ProdutoFormPage({ produtoId, onClose }: { produtoId?: nu
           }}
           onClose={() => setShowCategoriaModal(false)}
         />
-      )}
+      , document.body)}
 
-      {showMarcaModal && (
+      {showMarcaModal && createPortal(
         <MarcaLookupModal
+          zBase={lookupZBase}
           onSelect={(id, nome) => {
             setForm({ ...form, marcaId: id });
             setNomeMarca(nome);
@@ -502,10 +515,11 @@ export default function ProdutoFormPage({ produtoId, onClose }: { produtoId?: nu
           }}
           onClose={() => setShowMarcaModal(false)}
         />
-      )}
+      , document.body)}
 
-      {showUnidadeModal && (
+      {showUnidadeModal && createPortal(
         <UnidadeMedidaLookupModal
+          zBase={lookupZBase}
           onSelect={(id, nome, sigla) => {
             setForm({ ...form, unidadeId: id });
             setNomeUnidade(sigla || nome);
@@ -513,7 +527,7 @@ export default function ProdutoFormPage({ produtoId, onClose }: { produtoId?: nu
           }}
           onClose={() => setShowUnidadeModal(false)}
         />
-      )}
+      , document.body)}
     </div>
   );
 }

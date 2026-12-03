@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TrendingDown, Search } from 'lucide-react';
 import { ContaPagarService } from '../services/contasService';
@@ -384,28 +385,40 @@ export default function ContaPagarFormPage({ contaId, onClose }: { contaId?: num
       </div>
 
       {/* Lookup — Fornecedor */}
-      {showFornecedorLookup && (
+      {showFornecedorLookup && createPortal(
         <FornecedorLookupModal
           onClose={() => setShowFornecedorLookup(false)}
-          onSelect={(id, _nome) => {
-            setSelectedFornecedor(fornecedores.find(f => f.id === id) || null);
-            setForm(prev => ({ ...prev, fornecedorId: id }));
-            setShowFornecedorLookup(false);
+          onSelect={async (id) => {
+            try {
+              const fornecedor = fornecedores.find(f => f.id === id) ?? (await FornecedorService.getById(id)).data;
+              setSelectedFornecedor(fornecedor);
+              setForm(prev => ({ ...prev, fornecedorId: id }));
+              setShowFornecedorLookup(false);
+            } catch {
+              setError('Não foi possível carregar o fornecedor selecionado.');
+              setShowFornecedorLookup(false);
+            }
           }}
         />
-      )}
+      , document.body)}
 
       {/* Lookup — Forma de Pagamento */}
-      {showFormaLookup && (
+      {showFormaLookup && createPortal(
         <FormaPagamentoLookupModal
           onClose={() => setShowFormaLookup(false)}
-          onSelect={(id, _nome) => {
-            setSelectedForma(formas.find(f => f.id === id) || null);
-            setForm(prev => ({ ...prev, formaPagamentoId: id }));
-            setShowFormaLookup(false);
+          onSelect={async (id) => {
+            try {
+              const forma = formas.find(f => f.id === id) ?? (await FormaPagamentoService.getById(id)).data;
+              setSelectedForma(forma);
+              setForm(prev => ({ ...prev, formaPagamentoId: id }));
+              setShowFormaLookup(false);
+            } catch {
+              setError('Não foi possível carregar a forma de pagamento selecionada.');
+              setShowFormaLookup(false);
+            }
           }}
         />
-      )}
+      , document.body)}
     </>
   );
 }

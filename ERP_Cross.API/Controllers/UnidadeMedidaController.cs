@@ -3,6 +3,7 @@ using ERP_Cross.API.Entities;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using MySqlConnector;
 
 namespace ERP_Cross.API.Controllers;
 
@@ -26,8 +27,12 @@ public class UnidadeMedidaController(UnidadeMedidaService service) : ControllerB
     [HttpPost]
     public async Task<ActionResult<UnidadeMedidaView>> Create([FromBody] CreateUnidadeMedidaDto dto)
     {
-        var unidade = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = unidade.Id }, unidade);
+        try { var unidade = await _service.CreateAsync(dto); return CreatedAtAction(nameof(GetById), new { id = unidade.Id }, unidade); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_unidades_nome"))
+        { return Conflict(new { message = "Já existe uma unidade de medida com este nome." }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_unidades_sigla"))
+        { return Conflict(new { message = "Já existe uma unidade de medida com esta sigla." }); }
     }
 
     [HttpPut("{id:int}")]
@@ -41,6 +46,10 @@ public class UnidadeMedidaController(UnidadeMedidaService service) : ControllerB
         {
             return Conflict(new { message = ex.Message });
         }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_unidades_nome"))
+        { return Conflict(new { message = "Já existe uma unidade de medida com este nome." }); }
+        catch (MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_unidades_sigla"))
+        { return Conflict(new { message = "Já existe uma unidade de medida com esta sigla." }); }
     }
 
     [HttpDelete("{id:int}")]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CalendarClock, Plus, Search, Trash2 } from 'lucide-react';
 import { CondicaoPagamentoService } from '../services/condicaoPagamentoService';
@@ -25,9 +26,14 @@ const EMPTY: CondicaoPagamentoCreate = {
   nomeCondicao: '', taxaJuros: 0, multa: 0, desconto: 0, ativo: true,
 };
 
-export default function CondicaoPagamentoFormPage({ condicaoId, onClose }: { condicaoId?: number; onClose?: () => void } = {}) {
+export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreated, lookupZBase = 1000 }: {
+  condicaoId?: number;
+  onClose?: () => void;
+  onCreated?: (id: number, nome: string) => void;
+  lookupZBase?: number;
+} = {}) {
   const routeParams = useParams<{ id: string }>();
-  const id = condicaoId?.toString() ?? routeParams.id;
+  const id = onCreated ? undefined : condicaoId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -196,7 +202,8 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose }: { con
           : ParcelaCondicaoPagamentoService.create(payload);
       }));
 
-      if (onClose) onClose();
+      if (onCreated && !isEdit) onCreated(condicaoId, nomeCompleto);
+      else if (onClose) onClose();
       else navigate('/condicoes-pagamento');
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
@@ -439,8 +446,8 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose }: { con
     </div>
 
     {/* ── Lookup Modal — Forma de Pagamento ─────────────────────────────── */}
-    {showFormaLookup && (
-      <div className="modal-overlay" onClick={() => setShowFormaLookup(false)}>
+    {showFormaLookup && createPortal(
+      <div className="modal-overlay" style={{ zIndex: lookupZBase }} onClick={() => setShowFormaLookup(false)}>
         <div className="modal modal-lookup" onClick={e => e.stopPropagation()}>
           <div className="modal-header">
             <h2 className="modal-title">Selecionar Forma de Pagamento</h2>
@@ -494,24 +501,22 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose }: { con
           </div>
         </div>
       </div>
-    )}
+    , document.body)}
 
-    {showFormaCreate && (
+    {showFormaCreate && createPortal(
       <FormaPagamentoCreateModal
         onCreated={(id, nome) => {
           setShowFormaCreate(false);
-          setSelectedForma({ id, nomeFormaPagamento: nome, aceitaParcela: false, ativo: true } as FormaPagamentoView);
-          FormaPagamentoService.getAll().then(r => {
-            const ativas = r.data.filter(f => f.ativo);
-            setFormas(ativas);
-            handleSelectForma({ id, nomeFormaPagamento: nome, aceitaParcela: false, ativo: true } as FormaPagamentoView);
-          });
-          setShowFormaLookup(false);
+          FormaPagamentoService.getById(id).then(r => {
+            const forma = r.data;
+            setFormas(prev => [...prev.filter(f => f.id !== id), forma]);
+            handleSelectForma(forma);
+          }).catch(() => setError(`Não foi possível carregar a forma de pagamento ${nome}.`));
         }}
         onClose={() => setShowFormaCreate(false)}
-        zBase={1100}
+        zBase={lookupZBase + 100}
       />
-    )}
+    , document.body)}
     </>
   );
 }
