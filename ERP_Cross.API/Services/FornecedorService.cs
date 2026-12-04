@@ -56,7 +56,7 @@ public class FornecedorService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar este fornecedor: existem compras ou contas a pagar ativas vinculadas.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar este fornecedor: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 }
 

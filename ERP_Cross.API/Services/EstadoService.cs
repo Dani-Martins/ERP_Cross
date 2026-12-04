@@ -79,7 +79,7 @@ public class EstadoService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar este estado: existem cidades ativas vinculadas. Exclua ou desvincule essas cidades primeiro.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar este estado: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 }
 

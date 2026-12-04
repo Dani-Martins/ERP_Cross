@@ -59,7 +59,7 @@ public class MarcaService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar esta marca: existem produtos ativos vinculados. Exclua ou desvincule esses produtos primeiro.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta marca: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 }
 

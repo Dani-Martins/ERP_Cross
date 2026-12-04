@@ -59,7 +59,7 @@ public class UnidadeMedidaService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar esta unidade de medida: existem produtos ou itens ativos de compra ou venda vinculados.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta unidade de medida: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 
     private async Task ValidarDuplicidadeAsync(string nome, string? sigla, int? excludeId = null)

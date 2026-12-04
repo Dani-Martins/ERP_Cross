@@ -79,7 +79,7 @@ public class PaisService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar este país: existem estados ativos vinculados. Exclua ou desvincule esses estados primeiro.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar este país: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 }
 

@@ -71,7 +71,7 @@ public class CidadeService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar esta cidade: existem clientes, fornecedores, funcionários ou transportadoras ativos vinculados. Exclua ou desvincule esses cadastros primeiro.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar esta cidade: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 }
 

@@ -65,7 +65,7 @@ public class CargoService
     private async Task ValidarExclusaoAsync(int id)
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
-            throw new InvalidOperationException("Não é possível excluir ou inativar este cargo: existem funcionários ativos vinculados. Exclua ou desvincule esses funcionários primeiro.");
+            throw new InvalidOperationException("Não é possível excluir ou inativar este cargo: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
     }
 }
 
