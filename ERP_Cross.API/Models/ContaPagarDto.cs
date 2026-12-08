@@ -87,5 +87,6 @@ public class ContaPagarParcelaInput
 public class PagarParcelaDto
 {
     public DateTime DataPagamento { get; set; }
+    public decimal? ValorEsperado { get; set; }
 }
 

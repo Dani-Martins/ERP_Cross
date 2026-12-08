@@ -22,10 +22,10 @@ public class CondicaoPagamentoRepository
         return await _connection.QueryAsync<CondicaoPagamento>(sql, new { q = $"%{q}%" });
     }
 
-    public async Task<CondicaoPagamento?> GetByIdAsync(int id, IDbTransaction? transaction = null)
+    public async Task<CondicaoPagamento?> GetByIdAsync(int id, IDbTransaction? transaction = null, bool bloquear = false)
     {
         const string sql = "SELECT Id, NomeCondicao, TaxaJuros, Multa, Desconto, Ativo, DataCriacao, DataAtualizacao FROM CondicoesPagamento WHERE Id = @Id";
-        return await _connection.QueryFirstOrDefaultAsync<CondicaoPagamento>(sql, new { Id = id }, transaction);
+        return await _connection.QueryFirstOrDefaultAsync<CondicaoPagamento>(sql + (bloquear ? " FOR UPDATE" : ""), new { Id = id }, transaction);
     }
 
     public async Task<IEnumerable<ParcelaCondicaoPagamento>> GetParcelasAsync(int condicaoPagamentoId, IDbTransaction? transaction = null)
@@ -49,30 +49,39 @@ public class CondicaoPagamentoRepository
     }
 
 
-    public async Task<int> InsertAsync(CondicaoPagamento condicao)
+    public async Task<int> InsertAsync(CondicaoPagamento condicao, IDbTransaction? transaction = null)
     {
         const string sql = @"
             INSERT INTO CondicoesPagamento (NomeCondicao, TaxaJuros, Multa, Desconto, Ativo, DataCriacao, DataAtualizacao)
             VALUES (@NomeCondicao, @TaxaJuros, @Multa, @Desconto, @Ativo, NOW(), NOW());
             SELECT LAST_INSERT_ID();";
-        return await _connection.ExecuteScalarAsync<int>(sql, condicao);
+        return await _connection.ExecuteScalarAsync<int>(sql, condicao, transaction);
     }
 
-    public async Task<bool> UpdateAsync(CondicaoPagamento condicao)
+    public async Task<bool> UpdateAsync(CondicaoPagamento condicao, IDbTransaction? transaction = null)
     {
         const string sql = @"
             UPDATE CondicoesPagamento 
             SET NomeCondicao = @NomeCondicao, TaxaJuros = @TaxaJuros, Multa = @Multa, 
                 Desconto = @Desconto, Ativo = @Ativo, DataAtualizacao = NOW()
             WHERE Id = @Id";
-        var rows = await _connection.ExecuteAsync(sql, condicao);
+        var rows = await _connection.ExecuteAsync(sql, condicao, transaction);
         return rows > 0;
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<bool> PossuiVinculosAtivosAsync(int id, IDbTransaction? transaction = null)
+        => await _connection.ExecuteScalarAsync<bool>(@"
+            SELECT EXISTS(SELECT 1 FROM Clientes WHERE IdCondicaoPagamento = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM Fornecedores WHERE IdCondicaoPagamento = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM Transportadoras WHERE IdCondicaoPagamento = @Id AND Ativo = 1)
+                OR EXISTS(SELECT 1 FROM NotaCompra WHERE CondicaoPagamentoId = @Id AND Ativo = 1 AND UPPER(COALESCE(Status, '')) <> 'CANCELADO')
+                OR EXISTS(SELECT 1 FROM NotaVenda WHERE CondicaoPagamentoId = @Id AND Ativo = 1 AND UPPER(COALESCE(Status, '')) <> 'CANCELADO')",
+            new { Id = id }, transaction);
+
+    public async Task<bool> DeleteAsync(int id, IDbTransaction? transaction = null)
     {
         const string sql = "UPDATE CondicoesPagamento SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id";
-        var rows = await _connection.ExecuteAsync(sql, new { Id = id });
+        var rows = await _connection.ExecuteAsync(sql, new { Id = id }, transaction);
         return rows > 0;
     }
 }

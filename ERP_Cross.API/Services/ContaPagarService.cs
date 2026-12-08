@@ -1,5 +1,7 @@
 ﻿#nullable enable
+using System.Data;
 using ERP_Cross.API.Entities;
+using ERP_Cross.API.Errors;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Repositories;
 
@@ -11,40 +13,77 @@ public class ContaPagarService
     private readonly ContaPagarParcelaRepository _parcelas;
     private readonly NotaCompraRepository _notas;
     private readonly CondicaoPagamentoRepository _condicoes;
+    private readonly IDbConnection _db;
     public ContaPagarService(ContaPagarRepository repository, ContaPagarParcelaRepository parcelas,
-        NotaCompraRepository notas, CondicaoPagamentoRepository condicoes)
+        NotaCompraRepository notas, CondicaoPagamentoRepository condicoes, IDbConnection db)
     {
         _repository = repository;
         _parcelas = parcelas;
         _notas = notas;
         _condicoes = condicoes;
+        _db = db;
     }
 
     public async Task<IEnumerable<ContaPagar>> GetAllAsync() => await _repository.GetAllAsync();
     public async Task<ContaPagar?> GetByIdAsync(long id) => await _repository.GetByIdAsync(id);
-    public async Task<IEnumerable<ContaPagarParcela>> GetParcelasAsync(long contaId) => await _parcelas.GetByContaAsync(contaId);
+    public async Task<IEnumerable<ContaPagarParcela>> GetParcelasAsync(long contaId)
+        => await EmTransacaoAsync(async transaction =>
+        {
+            var conta = await _repository.GetByIdAsync(contaId, transaction);
+            var parcelas = (await _parcelas.GetByContaAsync(contaId, transaction)).ToList();
+            if (conta?.NotaCompraId != null)
+                await AssegurarValoresNoPrazoAsync(conta, parcelas, transaction);
+            return parcelas;
+        });
 
-    // ValorParcela já inclui juros e desconto; pago com atraso perde o desconto e ganha multa
-    private static decimal CalcularValorPago(decimal valor, DateTime vencimento, DateTime pagamento, ContaPagar c)
+    private static decimal CalcularValorPago(decimal valor, DateTime vencimento, DateTime pagamento, ContaPagar c, decimal? valorNoPrazo)
     {
+        if (c.NotaCompraId.HasValue)
+            return pagamento.Date <= vencimento.Date
+                ? valorNoPrazo ?? throw new InvalidOperationException("O valor no prazo da parcela não foi calculado.")
+                : Math.Round(valor * (1 + c.Multa / 100m), 2, MidpointRounding.AwayFromZero);
+
+        // Contas manuais já têm o desconto aplicado ao valor da parcela.
         if ((pagamento.Date - vencimento.Date).Days <= 0) return valor;
         var semDesconto = c.Desconto < 100 ? valor / (1 - c.Desconto / 100m) : valor;
         return Math.Round(semDesconto * (1 + c.Multa / 100m), 2);
+    }
+
+    private async Task AssegurarValoresNoPrazoAsync(ContaPagar conta, List<ContaPagarParcela> parcelas, IDbTransaction transaction)
+    {
+        var abertas = parcelas.Where(p => !p.Pago && !p.Cancelada).OrderBy(p => p.NumParcela).ThenBy(p => p.Id).ToList();
+        if (abertas.All(p => p.ValorNoPrazo.HasValue)) return;
+        if (abertas.Any(p => p.ValorNoPrazo.HasValue))
+            throw new InvalidOperationException("Os valores no prazo da nota estão incompletos. Confira o financeiro antes de continuar.");
+        await AtualizarValoresNoPrazoAsync(conta, abertas, transaction);
+    }
+
+    private async Task AtualizarValoresNoPrazoAsync(ContaPagar conta, List<ContaPagarParcela> abertas, IDbTransaction transaction)
+    {
+        var valores = DistribuicaoParcelas.CalcularValoresNoPrazo(abertas.Select(p => (p.ValorParcela, conta.Desconto)));
+        for (var i = 0; i < abertas.Count; i++)
+        {
+            abertas[i].ValorNoPrazo = valores[i];
+            if (!await _parcelas.UpdateValorNoPrazoAsync(abertas[i].Id, valores[i], transaction))
+                throw new InvalidOperationException("Não foi possível atualizar o valor no prazo da conta a pagar.");
+        }
     }
 
     // Grava as parcelas informadas e atualiza totais e status da conta
     private async Task SalvarParcelasAsync(ContaPagar c, List<ContaPagarParcelaInput> inputs, System.Data.IDbTransaction? transaction = null)
     {
         var ordenadas = inputs.OrderBy(p => p.DataVencimento).ToList();
+        var valoresNoPrazo = c.NotaCompraId.HasValue
+            ? DistribuicaoParcelas.CalcularValoresNoPrazo(ordenadas.Select(p => (p.ValorParcela, c.Desconto))) : null;
         for (var i = 0; i < ordenadas.Count; i++)
         {
             var p = ordenadas[i];
             await _parcelas.InsertAsync(new ContaPagarParcela
             {
                 ContaPagarId = c.Id, NumParcela = i + 1, DataVencimento = p.DataVencimento,
-                ValorParcela = p.ValorParcela, Pago = p.DataPagamento.HasValue,
+                ValorParcela = p.ValorParcela, ValorNoPrazo = valoresNoPrazo?[i], Pago = p.DataPagamento.HasValue,
                 DataPagamento = p.DataPagamento,
-                ValorPago = p.DataPagamento.HasValue ? CalcularValorPago(p.ValorParcela, p.DataVencimento, p.DataPagamento.Value, c) : null
+                ValorPago = p.DataPagamento.HasValue ? CalcularValorPago(p.ValorParcela, p.DataVencimento, p.DataPagamento.Value, c, valoresNoPrazo?[i]) : null
             }, transaction);
         }
         c.NumParcela = ordenadas.Count;
@@ -56,6 +95,8 @@ public class ContaPagarService
 
     public async Task<ContaPagar> CreateAsync(CreateContaPagarDto dto)
     {
+        if (dto.NotaCompraId.HasValue)
+            throw new ArgumentException("Contas vinculadas a notas de compra são geradas pela própria nota.");
         var c = new ContaPagar
         {
             NotaCompraId = dto.NotaCompraId, FornecedorId = dto.FornecedorId, Modelo = dto.Modelo,
@@ -65,29 +106,31 @@ public class ContaPagarService
             NumParcela = dto.Parcelas.Count, DataVencimento = dto.Parcelas.Min(p => p.DataVencimento),
             ValorTotal = dto.Parcelas.Sum(p => p.ValorParcela)
         };
-        c.Id = await _repository.InsertAsync(c);
-        await SalvarParcelasAsync(c, dto.Parcelas);
-        await _repository.UpdateAsync(c);
-        return c;
+        return await EmTransacaoAsync(async transaction =>
+        {
+            c.Id = await _repository.InsertAsync(c, transaction);
+            await SalvarParcelasAsync(c, dto.Parcelas, transaction);
+            if (!await _repository.UpdateAsync(c, transaction))
+                throw new InvalidOperationException("Não foi possível salvar a conta a pagar.");
+            return c;
+        });
     }
 
-    public async Task<bool> UpdateAsync(long id, UpdateContaPagarDto dto)
+    private async Task<T> EmTransacaoAsync<T>(Func<IDbTransaction, Task<T>> operacao)
     {
-        var c = await _repository.GetByIdAsync(id);
-        if (c == null) return false;
-        if (c.Status == "CANCELADO" || c.Status == "FINALIZADO") return false;
-        var parcelasExistentes = (await _parcelas.GetByContaAsync(id)).ToList();
-        if (parcelasExistentes.Any(p => p.Pago || p.Cancelada)) return false;
-
-        c.NotaCompraId = dto.NotaCompraId; c.FornecedorId = dto.FornecedorId; c.Modelo = dto.Modelo;
-        c.Serie = dto.Serie; c.NumeroNota = dto.NumeroNota; c.DataEmissao = dto.DataEmissao;
-        c.Juros = dto.Juros; c.Multa = dto.Multa; c.Desconto = dto.Desconto;
-        c.Ativo = dto.Ativo; c.FormaPagamentoId = dto.FormaPagamentoId; c.Observacao = dto.Observacao;
-
-        await _parcelas.DeleteByContaAsync(id);
-        await SalvarParcelasAsync(c, dto.Parcelas);
-
-        return await _repository.UpdateAsync(c);
+        var abriu = _db.State == ConnectionState.Closed;
+        if (abriu) _db.Open();
+        try
+        {
+            using var transaction = _db.BeginTransaction();
+            var resultado = await operacao(transaction);
+            transaction.Commit();
+            return resultado;
+        }
+        finally
+        {
+            if (abriu) _db.Close();
+        }
     }
 
     public async Task<bool> CancelarAsync(long id)
@@ -126,17 +169,13 @@ public class ContaPagarService
 
         var total = nota.TotalPagar;
         var lista = new List<ContaPagarParcelaInput>();
-        decimal acumulado = 0;
+        var valores = DistribuicaoParcelas.Calcular(total, defs);
         for (var i = 0; i < defs.Count; i++)
         {
-            var valor = i == defs.Count - 1
-                ? Math.Round(total - acumulado, 2)
-                : Math.Round(total * defs[i].Percentual / 100m, 2);
-            acumulado += valor;
             lista.Add(new ContaPagarParcelaInput
             {
                 DataVencimento = nota.DataEmissao.Date.AddDays(defs[i].Dias),
-                ValorParcela = valor
+                ValorParcela = valores[i]
             });
         }
         return (lista, condicao, defs[0].FormaPagamentoId);
@@ -145,6 +184,24 @@ public class ContaPagarService
     // Abre/atualiza a conta a pagar de uma nota de compra aberta; cancela a conta se a nota for cancelada ou excluída
     public async Task SincronizarDaNotaAsync(NotaCompra nota, System.Data.IDbTransaction? transaction = null)
     {
+        if (transaction == null)
+        {
+            if (!NotaAberta(nota))
+            {
+                var conta = await _repository.GetByNotaCompraIdAsync(nota.Id);
+                var statusNota = (nota.Status ?? "ABERTA").ToUpperInvariant();
+                if (conta != null && conta.Status == "ABERTO" && (statusNota == "CANCELADO" || !nota.Ativo))
+                    await CancelarAsync(conta.Id);
+                return;
+            }
+            await EmTransacaoAsync(async transacao =>
+            {
+                var atual = await _notas.GetByIdAsync(nota.Id, transacao);
+                if (atual != null) await SincronizarDaNotaAsync(atual, transacao);
+                return true;
+            });
+            return;
+        }
         var existente = await _repository.GetByNotaCompraIdAsync(nota.Id, transaction);
         var status = (nota.Status ?? "ABERTA").ToUpperInvariant();
 
@@ -152,15 +209,20 @@ public class ContaPagarService
         {
             if (existente != null && existente.Status == "ABERTO" && (status == "CANCELADO" || !nota.Ativo))
             {
-                if (transaction != null)
-                    throw new InvalidOperationException("O cancelamento financeiro deve ser realizado pelo fluxo de cancelamento.");
-                await CancelarAsync(existente.Id);
+                throw new InvalidOperationException("O cancelamento financeiro deve ser realizado pelo fluxo de cancelamento.");
             }
             return;
         }
 
+        var existentes = new List<ContaPagarParcela>();
+        if (existente != null)
+        {
+            if (existente.Status != "ABERTO") return;
+            existentes = (await _parcelas.GetByContaAsync(existente.Id, transaction)).ToList();
+            if (existentes.Any(p => p.Pago || p.Cancelada)) return;
+        }
+        if (nota.TotalPagar <= 0) return;
         var (parcelas, condicao, formaId) = await GerarParcelasDaNotaAsync(nota, transaction);
-        if (parcelas.Sum(p => p.ValorParcela) <= 0) return;
 
         if (existente == null)
         {
@@ -175,9 +237,10 @@ public class ContaPagarService
             };
             c.Id = await _repository.InsertAsync(c, transaction);
             await SalvarParcelasAsync(c, parcelas, transaction);
-            await _repository.UpdateAsync(c, transaction);
+            if (!await _repository.UpdateAsync(c, transaction))
+                throw new InvalidOperationException("Não foi possível salvar a conta a pagar.");
         }
-        else if (existente.Status == "ABERTO" && existente.ParcelasPagas == 0)
+        else
         {
             // Sem pagamentos feitos, a conta acompanha as altera\u00e7\u00f5es da nota
             existente.FornecedorId = nota.FornecedorId; existente.Modelo = nota.Modelo; existente.Serie = nota.Serie;
@@ -185,9 +248,27 @@ public class ContaPagarService
             existente.Juros = condicao?.TaxaJuros ?? 0; existente.Multa = condicao?.Multa ?? 0;
             existente.Desconto = condicao?.Desconto ?? 0; existente.FormaPagamentoId = formaId;
             existente.Observacao = nota.Observacao;
-            await _parcelas.DeleteByContaAsync(existente.Id, transaction);
-            await SalvarParcelasAsync(existente, parcelas, transaction);
-            await _repository.UpdateAsync(existente, transaction);
+            var previstas = parcelas.OrderBy(p => p.DataVencimento).ToList();
+            var parcelasIguais = existentes.Count == previstas.Count && existentes
+                .OrderBy(p => p.NumParcela)
+                .Select((p, i) => p.NumParcela == i + 1
+                    && p.DataVencimento.Date == previstas[i].DataVencimento.Date
+                    && p.ValorParcela == previstas[i].ValorParcela)
+                .All(igual => igual);
+            if (!parcelasIguais)
+            {
+                await _parcelas.DeleteByContaAsync(existente.Id, transaction);
+                await SalvarParcelasAsync(existente, parcelas, transaction);
+            }
+            else
+            {
+                existente.NumParcela = previstas.Count;
+                existente.ValorTotal = previstas.Sum(p => p.ValorParcela);
+                existente.DataVencimento = previstas[0].DataVencimento;
+                await AtualizarValoresNoPrazoAsync(existente, existentes.OrderBy(p => p.NumParcela).ThenBy(p => p.Id).ToList(), transaction);
+            }
+            if (!await _repository.UpdateAsync(existente, transaction))
+                throw new InvalidOperationException("Não foi possível atualizar a conta a pagar.");
         }
     }
 
@@ -206,24 +287,128 @@ public class ContaPagarService
         return criadas;
     }
 
-    public async Task<bool> PagarParcelaAsync(long parcelaId, DateTime dataPagamento)
+    public async Task ReparcelarDaNotaAsync(NotaCompra nota, IDbTransaction transaction)
     {
-        var parcela = await _parcelas.GetByIdAsync(parcelaId);
-        if (parcela == null || parcela.Pago) return false;
-
-        var conta = await _repository.GetByIdAsync(parcela.ContaPagarId);
-        if (conta == null || conta.Status != "ABERTO" || parcela.Cancelada) return false;
-
-        var valorPago = CalcularValorPago(parcela.ValorParcela, parcela.DataVencimento, dataPagamento, conta);
-        if (!await _parcelas.MarcarPagaAsync(parcelaId, dataPagamento, valorPago)) return false;
-
-        if (await _parcelas.CountAbertasAsync(conta.Id) == 0)
+        var conta = await _repository.GetByNotaCompraIdAsync(nota.Id, transaction);
+        if (conta == null)
         {
-            var parcelasConta = (await _parcelas.GetByContaAsync(conta.Id)).ToList();
-            conta.Status = parcelasConta.All(p => p.Cancelada) ? "CANCELADO" : "FINALIZADO";
-            await _repository.UpdateAsync(conta);
+            await SincronizarDaNotaAsync(nota, transaction);
+            return;
         }
-        return true;
+        if (conta.Status != "ABERTO") return;
+
+        var anteriores = (await _parcelas.GetByContaAsync(conta.Id, transaction)).ToList();
+        var abertas = anteriores.Where(p => !p.Pago && !p.Cancelada).ToList();
+        if (anteriores.Any(p => p.Pago || p.Cancelada) && anteriores.Sum(p => p.ValorParcela) != nota.TotalPagar)
+            throw new ArgumentException($"A nota de compra {nota.NumeroNota} possui parcelas com valores inconsistentes. Confira o financeiro antes de alterar a condição.");
+        if (abertas.Count == 0) return;
+        if (anteriores.All(p => !p.Pago && !p.Cancelada))
+        {
+            await SincronizarDaNotaAsync(nota, transaction);
+            return;
+        }
+
+        var definicoes = nota.CondicaoPagamentoId.HasValue
+            ? (await _condicoes.GetParcelasAsync(nota.CondicaoPagamentoId.Value, transaction)).OrderBy(p => p.Numero).ToList()
+            : new List<CondicaoPagamentoRepository.ParcelaCondicaoPagamento>();
+        if (definicoes.Count == 0)
+            definicoes.Add(new CondicaoPagamentoRepository.ParcelaCondicaoPagamento { Numero = 1, Dias = 0, Percentual = 100 });
+        var valores = DistribuicaoParcelas.Calcular(abertas.Sum(p => p.ValorParcela), definicoes);
+        var encerradas = anteriores.Where(p => p.Pago || p.Cancelada).ToList();
+        var proximoNumero = encerradas.Max(p => p.NumParcela);
+
+        var condicao = nota.CondicaoPagamentoId.HasValue
+            ? await _condicoes.GetByIdAsync(nota.CondicaoPagamentoId.Value, transaction) : null;
+        var previstas = definicoes.Select((definicao, i) => new { definicao.Dias, Valor = valores[i] }).OrderBy(p => p.Dias).ToList();
+        var valoresNoPrazo = DistribuicaoParcelas.CalcularValoresNoPrazo(previstas.Select(p => (p.Valor, condicao?.Desconto ?? 0)));
+        await _parcelas.DeleteAbertasByContaAsync(conta.Id, transaction);
+        for (var i = 0; i < previstas.Count; i++)
+        {
+            var parcela = previstas[i];
+            await _parcelas.InsertAsync(new ContaPagarParcela
+            {
+                ContaPagarId = conta.Id, NumParcela = ++proximoNumero,
+                DataVencimento = nota.DataEmissao.Date.AddDays(parcela.Dias),
+                ValorParcela = parcela.Valor, ValorNoPrazo = valoresNoPrazo[i]
+            }, transaction);
+        }
+        conta.Juros = condicao?.TaxaJuros ?? 0;
+        conta.Multa = condicao?.Multa ?? 0;
+        conta.Desconto = condicao?.Desconto ?? 0;
+        conta.FormaPagamentoId = definicoes[0].FormaPagamentoId;
+        conta.NumParcela = encerradas.Count + definicoes.Count;
+        conta.ValorTotal = encerradas.Sum(p => p.ValorParcela) + valores.Sum();
+        conta.DataVencimento = encerradas.Select(p => p.DataVencimento)
+            .Concat(definicoes.Select(p => nota.DataEmissao.Date.AddDays(p.Dias))).Min();
+        if (!await _repository.UpdateAsync(conta, transaction))
+            throw new InvalidOperationException("Não foi possível atualizar a conta a pagar.");
+    }
+
+    public async Task AtualizarTaxasDaNotaAsync(NotaCompra nota, IDbTransaction transaction)
+    {
+        var conta = await _repository.GetByNotaCompraIdAsync(nota.Id, transaction);
+        if (conta == null)
+        {
+            await SincronizarDaNotaAsync(nota, transaction);
+            return;
+        }
+        if (conta.Status != "ABERTO") return;
+        var parcelas = await _parcelas.GetByContaAsync(conta.Id, transaction);
+        var abertas = parcelas.Where(p => !p.Pago && !p.Cancelada).OrderBy(p => p.NumParcela).ThenBy(p => p.Id).ToList();
+        if (abertas.Count == 0) return;
+        var condicao = nota.CondicaoPagamentoId.HasValue
+            ? await _condicoes.GetByIdAsync(nota.CondicaoPagamentoId.Value, transaction) : null;
+        conta.Juros = condicao?.TaxaJuros ?? 0;
+        conta.Multa = condicao?.Multa ?? 0;
+        conta.Desconto = condicao?.Desconto ?? 0;
+        await AtualizarValoresNoPrazoAsync(conta, abertas, transaction);
+        if (!await _repository.UpdateAsync(conta, transaction))
+            throw new InvalidOperationException("Não foi possível atualizar as taxas da conta a pagar.");
+    }
+
+    public async Task<decimal?> GetValorPagamentoAsync(long parcelaId, DateTime dataPagamento)
+    {
+        var referencia = await _parcelas.GetByIdAsync(parcelaId);
+        if (referencia == null) return null;
+        return await EmTransacaoAsync<decimal?>(async transaction =>
+        {
+            var conta = await _repository.GetByIdAsync(referencia.ContaPagarId, transaction);
+            if (conta == null || conta.Status != "ABERTO") return null;
+            var parcelas = (await _parcelas.GetByContaAsync(conta.Id, transaction)).ToList();
+            var parcela = parcelas.FirstOrDefault(p => p.Id == parcelaId);
+            if (parcela == null || parcela.Pago || parcela.Cancelada) return null;
+            if (conta.NotaCompraId.HasValue)
+                await AssegurarValoresNoPrazoAsync(conta, parcelas, transaction);
+            return CalcularValorPago(parcela.ValorParcela, parcela.DataVencimento, dataPagamento, conta, parcela.ValorNoPrazo);
+        });
+    }
+
+    public async Task<bool> PagarParcelaAsync(long parcelaId, DateTime dataPagamento, decimal? valorEsperado = null)
+    {
+        var referencia = await _parcelas.GetByIdAsync(parcelaId);
+        if (referencia == null) return false;
+        return await EmTransacaoAsync(async transaction =>
+        {
+            var conta = await _repository.GetByIdAsync(referencia.ContaPagarId, transaction);
+            if (conta == null || conta.Status != "ABERTO") return false;
+            var parcelas = (await _parcelas.GetByContaAsync(conta.Id, transaction)).ToList();
+            var parcela = parcelas.FirstOrDefault(p => p.Id == parcelaId);
+            if (parcela == null || parcela.Pago || parcela.Cancelada) return false;
+
+            if (conta.NotaCompraId.HasValue)
+                await AssegurarValoresNoPrazoAsync(conta, parcelas, transaction);
+            var valorPago = CalcularValorPago(parcela.ValorParcela, parcela.DataVencimento, dataPagamento, conta, parcela.ValorNoPrazo);
+            if (valorEsperado.HasValue && valorEsperado.Value != valorPago)
+                throw new ValorParcelaAlteradoException();
+            if (!await _parcelas.MarcarPagaAsync(parcelaId, dataPagamento, valorPago, transaction)) return false;
+            if (parcelas.All(p => p.Id == parcelaId || p.Pago || p.Cancelada))
+            {
+                conta.Status = "FINALIZADO";
+                if (!await _repository.UpdateAsync(conta, transaction))
+                    throw new InvalidOperationException("Não foi possível finalizar a conta a pagar.");
+            }
+            return true;
+        });
     }
 }
 

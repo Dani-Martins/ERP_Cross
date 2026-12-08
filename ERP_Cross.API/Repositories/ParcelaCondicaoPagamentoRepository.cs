@@ -22,28 +22,28 @@ public class ParcelaCondicaoPagamentoRepository
     public async Task<IEnumerable<ParcelaCondicaoPagamento>> GetAllAsync()
         => await _db.QueryAsync<ParcelaCondicaoPagamento>($"SELECT {SelectColumns} {FromJoin}");
 
-    public async Task<IEnumerable<ParcelaCondicaoPagamento>> GetByCondicaoIdAsync(int condicaoId)
+    public async Task<IEnumerable<ParcelaCondicaoPagamento>> GetByCondicaoIdAsync(int condicaoId, IDbTransaction? transaction = null)
         => await _db.QueryAsync<ParcelaCondicaoPagamento>(
             $"SELECT {SelectColumns} {FromJoin} WHERE pc.CondicaoPagamentoId = @CondicaoPagamentoId AND pc.Ativo = 1 ORDER BY pc.Numero",
-            new { CondicaoPagamentoId = condicaoId });
+            new { CondicaoPagamentoId = condicaoId }, transaction);
 
     public async Task<ParcelaCondicaoPagamento?> GetByIdAsync(int id)
         => await _db.QueryFirstOrDefaultAsync<ParcelaCondicaoPagamento>(
             $"SELECT {SelectColumns} {FromJoin} WHERE pc.Id = @Id", new { Id = id });
 
-    public async Task<int> InsertAsync(ParcelaCondicaoPagamento p)
+    public async Task<int> InsertAsync(ParcelaCondicaoPagamento p, IDbTransaction? transaction = null)
         => await _db.ExecuteScalarAsync<int>(
             @"INSERT INTO ParcelaCondicaoPagamento (Numero, Dias, Percentual, FormaPagamentoId, CondicaoPagamentoId, Ativo, DataCriacao)
               VALUES (@Numero, @Dias, @Percentual, @FormaPagamentoId, @CondicaoPagamentoId, @Ativo, NOW());
-              SELECT LAST_INSERT_ID();", p);
+              SELECT LAST_INSERT_ID();", p, transaction);
 
-    public async Task<bool> UpdateAsync(ParcelaCondicaoPagamento p)
+    public async Task<bool> UpdateAsync(ParcelaCondicaoPagamento p, IDbTransaction? transaction = null)
         => await _db.ExecuteAsync(
             @"UPDATE ParcelaCondicaoPagamento SET Numero=@Numero, Dias=@Dias, Percentual=@Percentual,
               FormaPagamentoId=@FormaPagamentoId, CondicaoPagamentoId=@CondicaoPagamentoId, Ativo=@Ativo, DataAtualizacao=NOW()
-              WHERE Id=@Id", p) > 0;
+              WHERE Id=@Id", p, transaction) > 0;
 
-    public async Task<bool> DeleteAsync(int id)
-        => await _db.ExecuteAsync("UPDATE ParcelaCondicaoPagamento SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id", new { Id = id }) > 0;
+    public async Task<bool> DeleteAsync(int id, IDbTransaction? transaction = null)
+        => await _db.ExecuteAsync("UPDATE ParcelaCondicaoPagamento SET Ativo = 0, DataAtualizacao = NOW() WHERE Id = @Id", new { Id = id }, transaction) > 0;
 }
 

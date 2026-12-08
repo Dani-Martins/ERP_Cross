@@ -144,7 +144,8 @@ public class ProdutoRepository
         if (custo.HasValue)
             await _db.ExecuteAsync(
                 @"UPDATE Produto SET EstoqueAnterior=@Anterior, Estoque=@Saldo, CustoCompra=@Custo,
-                  PrecoVenda=@Custo * (1 + LucroPercentual / 100), DataAtualizacao=NOW() WHERE Id=@Id",
+                  LucroPercentual=CASE WHEN @Custo > 0 THEN ROUND((PrecoVenda / @Custo - 1) * 100, 2)
+                                       ELSE LucroPercentual END, DataAtualizacao=NOW() WHERE Id=@Id",
                 new { produto.Id, Anterior = produto.Estoque, Saldo = saldo, Custo = custo.Value }, transaction);
         else
             await _db.ExecuteAsync(

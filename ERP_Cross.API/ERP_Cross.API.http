@@ -4,12 +4,39 @@
 # Use apenas IDs e dados de teste para alterar ou inativar.
 @planoId = 0
 @matriculaId = 0
+@condicaoId = 0
+@parcelaPagarId = 0
+@contaReceberId = 0
 
 # Produto: o codigo de barras nao pode repetir, inclusive em produtos inativos.
 # Unidades nao podem repetir nome ou sigla; marcas e categorias nao podem repetir nome.
 # O custo de compra e a media ponderada do saldo anterior e do preco liquido de cada compra.
 # Se o saldo inicial nao tiver custo conhecido, usa-se o primeiro custo de compra positivo.
 # Compras gratuitas registradas continuam entrando na media com custo zero.
+# Compras exigem ao menos um item. Os totais de produtos em compras e vendas sao calculados pela API.
+# Em compras, frete CIF nao compoe o valor da nota; frete FOB compoe o valor da nota e das parcelas.
+# A gravacao de contas manuais e suas parcelas e transacional.
+# Contas nao podem ser editadas diretamente, inclusive quando cadastradas manualmente.
+# Parcelas de notas de compra guardam o valor base: o desconto vale no prazo; em atraso, aplica-se multa ao valor base.
+# Parcelas manuais ja incluem o desconto em seu valor e seguem o calculo anterior.
+# Contas vinculadas a notas de compra sao criadas pela propria nota, nao pelo cadastro manual.
+# A baixa de recebiveis em lote usa o mesmo calculo da baixa individual.
+# A confirmacao de pagamento consulta o valor para a data e envia valorEsperado; se mudar, retorna 409.
+# Contas novas de vendas guardam NotaVendaId; contas antigas sem origem identificada nao sao sincronizadas.
+# Parcelas de vendas guardam o valor base; no prazo ha desconto, e no atraso ha multa e juros proporcionais.
+# O desconto das parcelas de compra e venda e arredondado sobre o total e distribuido entre as parcelas.
+# Parcelas antigas ja encerradas nao sao recalculadas; o ajuste e feito sobre o saldo ainda aberto.
+# Itens de venda devem ser alterados pela nota; escritas avulsas retornam 409.
+# Clientes pessoa fisica exigem data de nascimento; funcionarios exigem CPF e PIS validos.
+# Alterar as parcelas de uma condicao reparcela o saldo aberto das notas vinculadas.
+# Parcelas pagas e canceladas sao preservadas; os novos prazos contam da emissao da nota.
+# Alteracoes apenas nas taxas da condicao tambem atualizam parcelas identificadas em aberto.
+# Se o saldo nao comportar parcelas positivas, a alteracao da condicao e cancelada.
+# O preco de venda informado manualmente e preservado; com custo positivo, o lucro percentual e recalculado.
+# Se o custo for zero, o percentual de lucro anterior e mantido.
+# Fornecedores e transportadoras exigem CPF/CNPJ valido, contato, endereco, cidade e condicao de pagamento.
+# Fornecedores tambem exigem transportadora; RG e IE sao validados conforme o formulario correspondente.
+# Condicoes e parcelas devem ser salvas juntas; os endpoints individuais de escrita de parcelas retornam 409.
 # Transportadoras nao podem repetir CPF/CNPJ; veiculos nao podem repetir placa, inclusive inativos.
 # Excluir ou inativar transportadoras e veiculos com vinculos ativos retorna 409.
 # Placas de veiculos vinculados a notas ativas nao podem ser alteradas.
@@ -19,6 +46,63 @@
 # A transportadora e as fichas sao gravadas juntas; erro em qualquer item cancela o cadastro.
 # Ao editar, veiculos tambem aceita modelos com placas proprias da transportadora.
 # VeiculosRemover inativa vinculos secundarios sem notas ativas; a placa principal e inativada no cadastro de veiculos.
+
+### Consultar valor antes de confirmar pagamento; informe IDs e datas de teste.
+GET {{ERP_Cross.API_HostAddress}}/api/ContaPagar/parcelas/{{parcelaPagarId}}/valor-pagamento?dataPagamento=2026-01-15
+
+### Consultar valor antes de confirmar recebimento.
+GET {{ERP_Cross.API_HostAddress}}/api/ContaReceber/{{contaReceberId}}/valor-recebimento?dataRecebimento=2026-01-15
+
+### Fornecedor com CPF invalido: deve retornar 400 antes de consultar o banco.
+POST {{ERP_Cross.API_HostAddress}}/api/Fornecedor
+Content-Type: application/json
+
+{
+  "nome": "TESTE",
+  "cpfCnpj": "000.000.000-00",
+  "idTransportadora": 1
+}
+
+### Transportadora com CNPJ invalido: deve retornar 400 antes de consultar o banco.
+POST {{ERP_Cross.API_HostAddress}}/api/Transportadora
+Content-Type: application/json
+
+{
+  "nome": "TESTE",
+  "cpfCnpj": "00.000.000/0000-00",
+  "tipoPessoa": "PJ"
+}
+
+### Criar condicao de pagamento com parcelas (use formaPagamentoId ativo de teste que aceite parcelas).
+POST {{ERP_Cross.API_HostAddress}}/api/CondicaoPagamento
+Content-Type: application/json
+
+{
+  "nomeCondicao": "30/60 DIAS",
+  "taxaJuros": 0,
+  "multa": 0,
+  "desconto": 0,
+  "ativo": true,
+  "parcelas": [
+    { "numero": 1, "dias": 30, "percentual": 50, "formaPagamentoId": 1 },
+    { "numero": 2, "dias": 60, "percentual": 50, "formaPagamentoId": 1 }
+  ]
+}
+
+### Alterar condicao: IDs informados devem pertencer a ela; parcelas omitidas sao inativadas.
+PUT {{ERP_Cross.API_HostAddress}}/api/CondicaoPagamento/{{condicaoId}}
+Content-Type: application/json
+
+{
+  "nomeCondicao": "A VISTA",
+  "taxaJuros": 0,
+  "multa": 0,
+  "desconto": 0,
+  "ativo": true,
+  "parcelas": [
+    { "numero": 1, "dias": 0, "percentual": 100, "formaPagamentoId": 1 }
+  ]
+}
 
 ### Listar planos
 GET {{ERP_Cross.API_HostAddress}}/api/Plano

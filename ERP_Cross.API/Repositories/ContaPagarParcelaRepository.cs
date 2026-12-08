@@ -11,12 +11,12 @@ public class ContaPagarParcelaRepository
     public ContaPagarParcelaRepository(IDbConnection db) { _db = db; }
 
     private const string SelectColumns =
-        "Id, ContaPagarId, NumParcela, DataVencimento, ValorParcela, Pago, DataPagamento, ValorPago, Cancelada, DataCancelamento";
+        "Id, ContaPagarId, NumParcela, DataVencimento, ValorParcela, ValorNoPrazo, Pago, DataPagamento, ValorPago, Cancelada, DataCancelamento";
 
-    public async Task<IEnumerable<ContaPagarParcela>> GetByContaAsync(long contaId)
+    public async Task<IEnumerable<ContaPagarParcela>> GetByContaAsync(long contaId, IDbTransaction? transaction = null)
         => await _db.QueryAsync<ContaPagarParcela>(
-            $"SELECT {SelectColumns} FROM ContaPagarParcela WHERE ContaPagarId = @ContaId ORDER BY NumParcela",
-            new { ContaId = contaId });
+            $"SELECT {SelectColumns} FROM ContaPagarParcela WHERE ContaPagarId = @ContaId ORDER BY NumParcela" + (transaction != null ? " FOR UPDATE" : ""),
+            new { ContaId = contaId }, transaction);
 
     public async Task<ContaPagarParcela?> GetByIdAsync(long id)
         => await _db.QueryFirstOrDefaultAsync<ContaPagarParcela>(
@@ -24,13 +24,19 @@ public class ContaPagarParcelaRepository
 
     public async Task InsertAsync(ContaPagarParcela p, IDbTransaction? transaction = null)
         => await _db.ExecuteAsync(
-            @"INSERT INTO ContaPagarParcela (ContaPagarId, NumParcela, DataVencimento, ValorParcela, Pago, DataPagamento, ValorPago)
-              VALUES (@ContaPagarId, @NumParcela, @DataVencimento, @ValorParcela, @Pago, @DataPagamento, @ValorPago)", p, transaction);
+            @"INSERT INTO ContaPagarParcela (ContaPagarId, NumParcela, DataVencimento, ValorParcela, ValorNoPrazo, Pago, DataPagamento, ValorPago)
+              VALUES (@ContaPagarId, @NumParcela, @DataVencimento, @ValorParcela, @ValorNoPrazo, @Pago, @DataPagamento, @ValorPago)", p, transaction);
 
-    public async Task<bool> MarcarPagaAsync(long id, DateTime dataPagamento, decimal valorPago)
+    public async Task<bool> UpdateValorNoPrazoAsync(long id, decimal valorNoPrazo, IDbTransaction transaction)
+        => await _db.ExecuteAsync(
+            @"UPDATE ContaPagarParcela SET ValorNoPrazo=@ValorNoPrazo
+              WHERE Id=@Id AND Pago=0 AND Cancelada=0",
+            new { Id = id, ValorNoPrazo = valorNoPrazo }, transaction) > 0;
+
+    public async Task<bool> MarcarPagaAsync(long id, DateTime dataPagamento, decimal valorPago, IDbTransaction? transaction = null)
         => await _db.ExecuteAsync(
             @"UPDATE ContaPagarParcela SET Pago = 1, DataPagamento = @DataPagamento, ValorPago = @ValorPago
-                            WHERE Id = @Id AND Pago = 0 AND Cancelada = 0", new { Id = id, DataPagamento = dataPagamento, ValorPago = valorPago }) > 0;
+                            WHERE Id = @Id AND Pago = 0 AND Cancelada = 0", new { Id = id, DataPagamento = dataPagamento, ValorPago = valorPago }, transaction) > 0;
 
         public async Task<bool> CancelarAsync(long id)
                 => await _db.ExecuteAsync(
@@ -50,4 +56,7 @@ public class ContaPagarParcelaRepository
 
     public async Task DeleteByContaAsync(long contaId, IDbTransaction? transaction = null)
         => await _db.ExecuteAsync("DELETE FROM ContaPagarParcela WHERE ContaPagarId = @ContaId", new { ContaId = contaId }, transaction);
+
+    public async Task DeleteAbertasByContaAsync(long contaId, IDbTransaction transaction)
+        => await _db.ExecuteAsync("DELETE FROM ContaPagarParcela WHERE ContaPagarId=@ContaId AND Pago=0 AND Cancelada=0", new { ContaId = contaId }, transaction);
 }

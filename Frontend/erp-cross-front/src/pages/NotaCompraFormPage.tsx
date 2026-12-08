@@ -223,7 +223,7 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
 
     const totalPag =
       calculatedTotalProd +
-      Number(form.valorFrete) +
+      (form.tipoFrete === 'FOB' ? Number(form.valorFrete) : 0) +
       Number(form.valorSeguro) +
       Number(form.outrasDespesas);
 
@@ -352,6 +352,11 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
       }
     }
 
+    if (produtos.length === 0) {
+      setError('Adicione ao menos um produto antes de salvar a nota de compra.');
+      return;
+    }
+
     if (produtos.some(produto => !Number.isFinite(produto.quantidade) || produto.quantidade <= 0)) {
       setError('A quantidade de cada produto deve ser maior que zero.');
       return;
@@ -363,6 +368,7 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
       const formToSave = { 
         ...form, 
         totalProdutos: calculatedTotalProdutos,
+        valorFrete: form.tipoFrete === 'FOB' ? form.valorFrete : 0,
         // Enviar datas como string YYYY-MM-DD (sem hora)
         dataEmissao: form.dataEmissao || new Date().toISOString().split('T')[0],
         dataChegada: form.dataChegada || undefined,
@@ -1047,7 +1053,7 @@ export default function NotaCompraFormPage({ onClose }: { onClose?: () => void }
                         <th>PARCELA</th>
                         <th>FORMA DE PAGAMENTO</th>
                         <th>DATA VENCIMENTO</th>
-                        <th>VALOR DA PARCELA</th>
+                        <th>VALOR BASE (SEM DESCONTO DE PONTUALIDADE)</th>
                       </tr>
                     </thead>
                     <tbody>

@@ -122,6 +122,8 @@ Entities/
 Errors/
  ApiErrorResponse.cs
  ConflitoCadastroException.cs
+ OrigemRecebivelIndeterminadaException.cs
+ ValorParcelaAlteradoException.cs
 Middleware/ExceptionMiddleware.cs
 Models/
  CargoDto.cs
@@ -192,6 +194,7 @@ Services/
  CondicaoPagamentoService.cs
  ContaPagarService.cs
  ContaReceberService.cs
+ DistribuicaoParcelas.cs
  EstadoService.cs
  FormaPagamentoService.cs
  FornecedorService.cs
@@ -210,6 +213,7 @@ Services/
  ProdutoService.cs
  TransportadoraService.cs
  UnidadeMedidaService.cs
+ ValidacaoPessoa.cs
  VeiculoService.cs
 Program.cs
 

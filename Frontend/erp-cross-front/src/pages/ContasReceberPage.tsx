@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TrendingUp, Eye, CheckCircle, Plus, Search, X } from 'lucide-react';
 import { ContaReceberService } from '../services/contasService';
 import type { ContaReceberView } from '../types/entities';
@@ -22,7 +22,8 @@ function hojeLocal() {
 }
 
 function chaveConta(c: ContaReceberView) {
-  return c.matriculaId != null ? `matricula:${c.matriculaId}` : `nota:${c.numeroNota}|${c.modelo}|${c.serie}|${c.clienteId}`;
+  return c.matriculaId != null ? `matricula:${c.matriculaId}` :
+    c.notaVendaId != null ? `venda:${c.notaVendaId}` : `manual:${c.numeroNota}|${c.modelo}|${c.serie}|${c.clienteId}`;
 }
 
 export default function ContasReceberPage() {
@@ -30,25 +31,51 @@ export default function ContasReceberPage() {
   const [busca, setBusca] = useState('');
   const [filterStatus, setFilterStatus] = useState<'todos' | 'abertos' | 'pagos' | 'cancelados'>('todos');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadWarning, setLoadWarning] = useState('');
+  const loadId = useRef(0);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [paymentAction, setPaymentAction] = useState<ContaReceberView | null>(null);
   const [paymentActioning, setPaymentActioning] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [paymentQuote, setPaymentQuote] = useState<{ data: string; valor: number } | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
 
   async function load() {
+    const requestId = ++loadId.current;
     setLoading(true);
+    setLoadError('');
     try {
-      await ContaReceberService.sincronizarNotasVenda().catch(() => undefined);
+      const sincronizacao = await ContaReceberService.sincronizarNotasVenda();
       const res = await ContaReceberService.getAll();
+      if (requestId !== loadId.current) return;
       setContas(res.data);
+      setLoadWarning(sincronizacao.data.notasPendentes.length
+        ? `Notas com contas de origem não identificada, preservadas sem sincronização: ${sincronizacao.data.notasPendentes.join(', ')}.`
+        : '');
+    } catch {
+      if (requestId === loadId.current) setLoadError('Não foi possível sincronizar ou carregar as contas a receber.');
     } finally {
-      setLoading(false);
+      if (requestId === loadId.current) setLoading(false);
     }
   }
 
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    if (!paymentAction) return;
+    let active = true;
+    const data = hojeLocal();
+    setPaymentQuote(null);
+    setPaymentError('');
+    setLoadingQuote(true);
+    ContaReceberService.valorRecebimento(paymentAction.id, data)
+      .then(res => { if (active) setPaymentQuote({ data, valor: res.data.valor }); })
+      .catch(() => { if (active) setPaymentError('Não foi possível calcular o valor para recebimento. Feche e tente novamente.'); })
+      .finally(() => { if (active) setLoadingQuote(false); });
+    return () => { active = false; };
+  }, [paymentAction]);
 
   function closeCreateModal() {
     setShowCreateModal(false);
@@ -57,11 +84,6 @@ export default function ContasReceberPage() {
 
   function closeViewModal() {
     setViewingId(null);
-    void load();
-  }
-
-  function closeEditModal() {
-    setEditingId(null);
     void load();
   }
 
@@ -85,12 +107,19 @@ export default function ContasReceberPage() {
     totais.set(chave, (totais.get(chave) ?? 0) + 1);
     return totais;
   }, new Map<string, number>());
+  const notasComLacunas = new Set(
+    contas.filter(conta => conta.numParcela > (totaisParcelasPorNota.get(chaveConta(conta)) ?? 0)).map(chaveConta),
+  );
 
   async function handlePayment() {
-    if (!paymentAction) return;
+    if (!paymentAction || !paymentQuote) return;
+    if (paymentQuote.data !== hojeLocal()) {
+      setPaymentError('A data mudou. Feche e abra a confirmação novamente.');
+      return;
+    }
     setPaymentActioning(true);
     try {
-      await ContaReceberService.receber(paymentAction.id, hojeLocal());
+      await ContaReceberService.receber(paymentAction.id, paymentQuote.data, paymentQuote.valor);
       setPaymentAction(null);
       await load();
     } catch (err) {
@@ -108,7 +137,7 @@ export default function ContasReceberPage() {
           <div className="page-title-area">
             <TrendingUp size={24} className="page-title-icon" />
             <h1 className="page-title">Contas a Receber</h1>
-            <span className="page-badge">{filtradas.length}</span>
+            <span className="page-badge">{loading || loadError ? '—' : filtradas.length}</span>
           </div>
           <div className="page-actions">
             <div className="filter-select-group">
@@ -138,9 +167,12 @@ export default function ContasReceberPage() {
           </div>
         </div>
 
+        {loadWarning && <p className="form-error" role="alert">{loadWarning}</p>}
         <div className="table-card">
           {loading ? (
             <div className="table-loading">Carregando...</div>
+          ) : loadError ? (
+            <div className="table-empty" role="alert">{loadError} <button type="button" className="btn-secondary" onClick={() => void load()}>Tentar novamente</button></div>
           ) : filtradas.length === 0 ? (
             <div className="table-empty">Nenhuma conta encontrada.</div>
           ) : (
@@ -152,7 +184,7 @@ export default function ContasReceberPage() {
                   <th>Nº Nota</th>
                   <th>Cliente</th>
                   <th>Parcela</th>
-                  <th>Valor Parcela</th>
+                  <th>Valor no prazo / base</th>
                   <th style={{ width: 110 }}>Vencimento</th>
                   <th style={{ width: 110 }}>Recebimento</th>
                   <th style={{ width: 110 }}>Cancelamento</th>
@@ -170,8 +202,8 @@ export default function ContasReceberPage() {
                     <td>{c.matriculaId != null ? '00' : c.serie ?? '—'}</td>
                     <td>{c.matriculaId != null ? `Matrícula ${c.matriculaId}` : c.numeroNota}</td>
                     <td>{c.nomeCliente ?? '—'}</td>
-                    <td style={{ textAlign: 'center' }}>{c.numParcela}/{totalParcelas}</td>
-                    <td><strong>{fmtMoeda(c.valorParcela)}</strong></td>
+                    <td style={{ textAlign: 'center' }}>{notasComLacunas.has(chaveNota) ? c.numParcela : `${c.numParcela}/${totalParcelas}`}</td>
+                    <td><strong>{fmtMoeda(c.valorNoPrazo ?? c.valorParcela)}</strong></td>
                     <td>{fmtData(c.dataVencimento)}</td>
                     <td>{c.dataRecebimento ? fmtData(c.dataRecebimento) : <span style={{ color: 'var(--text-muted)' }}>—</span>}</td>
                     <td>{fmtData(c.dataCancelamento)}</td>
@@ -197,40 +229,43 @@ export default function ContasReceberPage() {
       </div>
 
       {paymentAction && (
-        <div className="modal-overlay" onClick={() => setPaymentAction(null)}>
+        <div className="modal-overlay" onClick={() => { if (!paymentActioning) setPaymentAction(null); }}>
           <div className="modal modal-sm" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2>Confirmar Recebimento</h2>
-              <button className="modal-close" onClick={() => setPaymentAction(null)}><X size={20} /></button>
+              <button className="modal-close" disabled={paymentActioning} onClick={() => setPaymentAction(null)}><X size={20} /></button>
             </div>
             <div className="modal-body">
               <p>Confirmar o recebimento irreversível da parcela {paymentAction.numParcela} {paymentAction.matriculaId != null ? `da matrícula ${paymentAction.matriculaId}` : `da nota ${paymentAction.numeroNota}`}?</p>
+              {loadingQuote ? <p>Calculando valor...</p> : paymentQuote && (
+                <p>Valor para recebimento em {fmtData(paymentQuote.data)}: <strong>{fmtMoeda(paymentQuote.valor)}</strong></p>
+              )}
               <p>A data de recebimento será registrada automaticamente como hoje.</p>
               {paymentAction.matriculaId != null && <p>Em caso de atraso, o desconto de pontualidade é retirado e são aplicados multa e juros proporcionais aos dias de atraso.</p>}
+              {paymentAction.notaVendaId != null && <p>Em caso de atraso, o desconto é retirado e são aplicados multa e juros proporcionais aos dias de atraso.</p>}
               {paymentError && <p className="form-error">{paymentError}</p>}
             </div>
             <div className="modal-footer">
-              <button className="btn-primary" onClick={handlePayment} disabled={paymentActioning}>
+              <button className="btn-primary" onClick={handlePayment} disabled={paymentActioning || loadingQuote || !paymentQuote}>
                 {paymentActioning ? 'Processando...' : 'Confirmar Recebimento'}
               </button>
-              <button className="btn-secondary" onClick={() => setPaymentAction(null)}>Voltar</button>
+              <button className="btn-secondary" disabled={paymentActioning} onClick={() => setPaymentAction(null)}>Voltar</button>
             </div>
           </div>
         </div>
       )}
 
-      {(showCreateModal || editingId !== null || viewingId !== null) && (
+      {(showCreateModal || viewingId !== null) && (
         <div className="modal-overlay account-page-modal-overlay">
           <div className="modal account-page-modal" role="dialog" aria-modal="true">
             <div className="modal-header">
-              <h2>{viewingId !== null ? 'Visualizar Conta a Receber' : editingId !== null ? 'Editar Conta a Receber' : 'Nova Conta a Receber'}</h2>
-              <button className="modal-close" type="button" aria-label="Fechar" onClick={viewingId !== null ? closeViewModal : editingId !== null ? closeEditModal : closeCreateModal}>
+              <h2>{viewingId !== null ? 'Visualizar Conta a Receber' : 'Nova Conta a Receber'}</h2>
+              <button className="modal-close" type="button" aria-label="Fechar" onClick={viewingId !== null ? closeViewModal : closeCreateModal}>
                 <X size={20} />
               </button>
             </div>
             <div className="account-page-modal-body">
-              {viewingId !== null && <ContaReceberViewPage contaId={viewingId} onClose={closeViewModal} onEdit={id => { setEditingId(id); setViewingId(null); }} />}
-              {editingId !== null && <ContaReceberFormPage contaId={editingId} onClose={closeEditModal} />}
+              {viewingId !== null && <ContaReceberViewPage contaId={viewingId} onClose={closeViewModal} />}
               {showCreateModal && <ContaReceberFormPage onClose={closeCreateModal} />}
             </div>
           </div>

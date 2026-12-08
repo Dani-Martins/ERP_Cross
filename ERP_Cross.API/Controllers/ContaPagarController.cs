@@ -27,13 +27,17 @@ public class ContaPagarController(ContaPagarService service) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ContaPagarView>> Create(CreateContaPagarDto dto)
     {
-        var item = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        try
+        {
+            var item = await _service.CreateAsync(dto);
+            return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
     [HttpPut("{id:long}")]
-    public async Task<IActionResult> Update(long id, UpdateContaPagarDto dto)
-        => await _service.UpdateAsync(id, dto) ? NoContent() : NotFound();
+    public IActionResult Update(long id, UpdateContaPagarDto dto)
+        => Conflict(new { message = "Não é permitido alterar contas a pagar." });
 
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)
@@ -47,8 +51,27 @@ public class ContaPagarController(ContaPagarService service) : ControllerBase
     public async Task<ActionResult<IEnumerable<ContaPagarParcela>>> GetParcelas(long id)
         => Ok(await _service.GetParcelasAsync(id));
 
+    [HttpGet("parcelas/{parcelaId:long}/valor-pagamento")]
+    public async Task<IActionResult> GetValorPagamento(long parcelaId, [FromQuery] DateTime? dataPagamento)
+    {
+        if (!dataPagamento.HasValue)
+            return BadRequest(new ApiErrorResponse("DATA_OBRIGATORIA", "Informe a data de pagamento."));
+        var valor = await _service.GetValorPagamentoAsync(parcelaId, dataPagamento.Value);
+        return valor.HasValue
+            ? Ok(new { valor = valor.Value })
+            : BadRequest(new ApiErrorResponse("PAGAMENTO_INVALIDO", "Parcela não encontrada, já paga ou conta não está em aberto."));
+    }
+
     [HttpPost("parcelas/{parcelaId:long}/pagar")]
     public async Task<IActionResult> PagarParcela(long parcelaId, PagarParcelaDto dto)
-        => await _service.PagarParcelaAsync(parcelaId, dto.DataPagamento) ? NoContent() : BadRequest(new ApiErrorResponse("PAGAMENTO_INVALIDO", "Parcela não encontrada, já paga ou conta não está em aberto."));
+    {
+        try
+        {
+            return await _service.PagarParcelaAsync(parcelaId, dto.DataPagamento, dto.ValorEsperado)
+                ? NoContent()
+                : BadRequest(new ApiErrorResponse("PAGAMENTO_INVALIDO", "Parcela não encontrada, já paga ou conta não está em aberto."));
+        }
+        catch (ValorParcelaAlteradoException ex) { return Conflict(new ApiErrorResponse("VALOR_ALTERADO", ex.Message)); }
+    }
 
 }

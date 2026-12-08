@@ -101,6 +101,7 @@ public class BaixaContaReceberLoteDto
 public class RegistrarRecebimentoDto
 {
     public DateTime DataRecebimento { get; set; }
+    public decimal? ValorEsperado { get; set; }
 }
 
 public class ContaReceberView

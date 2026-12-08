@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Search, X, Eye, FileDown, XCircle } from 'lucide-react';
 import { NotaCompraService } from '../services/notaCompraService';
 import { ContaPagarService } from '../services/contasService';
@@ -20,6 +20,8 @@ export default function NotaCompraPage() {
   const [notas, setNotas] = useState<NotaCompraView[]>([]);
   const [contasPagar, setContasPagar] = useState<ContaPagarView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const loadId = useRef(0);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [notaParaVisualizar, setNotaParaVisualizar] = useState<number | null>(null);
   const [notaParaCancelar, setNotaParaCancelar] = useState<NotaCompraView | null>(null);
@@ -29,19 +31,22 @@ export default function NotaCompraPage() {
   const [statusFilter, setStatusFilter] = useState<FiltroStatusNota>('todos');
 
   async function load() {
+    const requestId = ++loadId.current;
     setLoading(true);
+    setLoadError('');
     try {
-      await ContaPagarService.sincronizarNotas().catch(() => undefined);
+      await ContaPagarService.sincronizarNotas();
       const [notasRes, contasRes] = await Promise.all([
         NotaCompraService.getAll(),
-        ContaPagarService.getAll().catch(() => ({ data: [] as ContaPagarView[] })),
+        ContaPagarService.getAll(),
       ]);
+      if (requestId !== loadId.current) return;
       setNotas(notasRes.data);
       setContasPagar(contasRes.data);
     } catch {
-      setNotas([]);
+      if (requestId === loadId.current) setLoadError('Não foi possível sincronizar ou carregar as notas de compra e as contas a pagar.');
     } finally {
-      setLoading(false);
+      if (requestId === loadId.current) setLoading(false);
     }
   }
 
@@ -70,7 +75,8 @@ export default function NotaCompraPage() {
   }
 
   const filtered = notas.filter((nota) => {
-    const matchBusca = (nota.numeroNota ?? '').toLowerCase().includes(search.toLowerCase()) ||
+    const matchBusca = nota.id.toString().includes(search.trim()) ||
+      (nota.numeroNota ?? '').toLowerCase().includes(search.toLowerCase()) ||
       (nota.nomeFornecedor ?? '').toLowerCase().includes(search.toLowerCase());
     const status = obterStatusNota(nota, contasPagar.find(conta => conta.notaCompraId === nota.id));
     const matchStatus = statusFilter === 'todos' ||
@@ -85,7 +91,7 @@ export default function NotaCompraPage() {
         <div className="page-title-area">
           <FileDown size={24} className="page-title-icon" />
           <h1 className="page-title">Notas de Compra</h1>
-          <span className="page-badge">{filtered.length}</span>
+          <span className="page-badge">{loading || loadError ? '—' : filtered.length}</span>
         </div>
         <div className="page-actions">
           <div className="filter-select-group">
@@ -100,7 +106,7 @@ export default function NotaCompraPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por número ou fornecedor..."
+              placeholder="Buscar por ID, número ou fornecedor..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -119,6 +125,8 @@ export default function NotaCompraPage() {
       <div className="table-card">
         {loading ? (
           <div className="table-loading">Carregando...</div>
+        ) : loadError ? (
+          <div className="table-empty" role="alert">{loadError} <button type="button" className="btn-secondary" onClick={() => void load()}>Tentar novamente</button></div>
         ) : filtered.length === 0 ? (
           <div className="table-empty">
             {search || statusFilter !== 'todos' ? 'Nenhuma nota encontrada para os filtros.' : 'Nenhuma nota cadastrada.'}

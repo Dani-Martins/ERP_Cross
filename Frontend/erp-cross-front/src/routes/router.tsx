@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import MainLayout from '../layout/MainLayout';
 import Dashboard from '../pages/Dashboard';
 import PaisesPage from '../pages/PaisesPage';
@@ -101,11 +101,11 @@ const router = createBrowserRouter([
       { path: 'condicoes-pagamento/visualizar/:id', element: <CondicaoPagamentoViewPage /> },
       { path: 'contas-receber', element: <ContasReceberPage /> },
       { path: 'contas-receber/nova', element: <ContaReceberFormPage /> },
-      { path: 'contas-receber/editar/:id', element: <ContaReceberFormPage /> },
+      { path: 'contas-receber/editar/:id', element: <Navigate to="/contas-receber" replace /> },
       { path: 'contas-receber/visualizar/:id', element: <ContaReceberViewPage /> },
       { path: 'contas-pagar', element: <ContasPagarPage /> },
       { path: 'contas-pagar/nova', element: <ContaPagarFormPage /> },
-      { path: 'contas-pagar/editar/:id', element: <ContaPagarFormPage /> },
+      { path: 'contas-pagar/editar/:id', element: <Navigate to="/contas-pagar" replace /> },
       { path: 'contas-pagar/visualizar/:id', element: <ContaPagarViewPage /> },
       { path: 'funcionarios', element: <FuncionariosPage /> },
       { path: 'funcionarios/novo', element: <FuncionarioFormPage /> },

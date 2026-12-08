@@ -15,8 +15,6 @@ public class FornecedorService
 
     public async Task<Fornecedor> CreateAsync(CreateFornecedorDto dto)
     {
-        if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj))
-            throw new InvalidOperationException("Já existe um fornecedor cadastrado com este CPF/CNPJ.");
         var f = new Fornecedor
         {
             Nome = dto.Nome, NomeFantasia = dto.NomeFantasia, CpfCnpj = dto.CpfCnpj, RgIe = dto.RgIe,
@@ -24,6 +22,9 @@ public class FornecedorService
             Cep = dto.Cep, Endereco = dto.Endereco, Numero = dto.Numero, Complemento = dto.Complemento, Bairro = dto.Bairro,
             IdCidade = dto.IdCidade, IdCondicaoPagamento = dto.IdCondicaoPagamento, IdTransportadora = dto.IdTransportadora, Ativo = dto.Ativo
         };
+        Validar(f);
+        if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj))
+            throw new InvalidOperationException("Já existe um fornecedor cadastrado com este CPF/CNPJ.");
         f.Id = await _repository.InsertAsync(f);
         return f;
     }
@@ -44,6 +45,7 @@ public class FornecedorService
         f.Cep = dto.Cep; f.Endereco = dto.Endereco; f.Numero = dto.Numero; f.Complemento = dto.Complemento; f.Bairro = dto.Bairro;
         f.IdCidade = dto.IdCidade; f.IdCondicaoPagamento = dto.IdCondicaoPagamento; f.IdTransportadora = dto.IdTransportadora; f.Ativo = dto.Ativo;
 
+        Validar(f);
         return await _repository.UpdateAsync(f);
     }
 
@@ -57,6 +59,15 @@ public class FornecedorService
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
             throw new InvalidOperationException("Não é possível excluir ou inativar este fornecedor: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
+    }
+
+    private static void Validar(Fornecedor fornecedor)
+    {
+        var cpf = ValidacaoPessoa.Digitos(fornecedor.CpfCnpj).Length <= 11;
+        ValidacaoPessoa.ValidarDocumento(fornecedor, cpf, validarIe: false);
+        ValidacaoPessoa.ValidarContatoEndereco(fornecedor);
+        if (fornecedor.IdCondicaoPagamento <= 0) throw new ArgumentException("Condição de pagamento é obrigatória.");
+        if (fornecedor.IdTransportadora is null or <= 0) throw new ArgumentException("Transportadora é obrigatória.");
     }
 }
 

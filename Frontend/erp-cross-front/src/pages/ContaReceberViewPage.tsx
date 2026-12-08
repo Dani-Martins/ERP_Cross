@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { TrendingUp, Pencil } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { ContaReceberService } from '../services/contasService';
 import type { ContaReceberView } from '../types/entities';
 import './PaisesPage.css';
@@ -27,7 +27,7 @@ function statusClass(s: string) {
   return 'status-badge';
 }
 
-export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { contaId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
+export default function ContaReceberViewPage({ contaId, onClose }: { contaId?: number; onClose?: () => void } = {}) {
   const routeParams = useParams<{ id: string }>();
   const id = contaId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
@@ -43,7 +43,8 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
         const parcelasDaNota = resTodas.data
           .filter(parcela => notaSelecionada.matriculaId != null
             ? parcela.matriculaId === notaSelecionada.matriculaId
-            : parcela.matriculaId == null && parcela.numeroNota === notaSelecionada.numeroNota
+            : notaSelecionada.notaVendaId != null ? parcela.notaVendaId === notaSelecionada.notaVendaId
+            : parcela.matriculaId == null && parcela.notaVendaId == null && parcela.numeroNota === notaSelecionada.numeroNota
               && parcela.modelo === notaSelecionada.modelo
               && parcela.serie === notaSelecionada.serie
               && parcela.clienteId === notaSelecionada.clienteId)
@@ -58,15 +59,12 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
   if (!conta) return null;
 
   const totalBruto = parcelas.reduce((total, parcela) => total + parcela.valorParcela, 0);
-  const taxas = parcelas[0];
+  const taxas = parcelas.find(parcela => parcela.status !== 'PAGO' && parcela.status !== 'RECEBIDO' && parcela.status !== 'CANCELADO') ?? parcelas[0];
   const parcelasPagas = parcelas.filter(parcela => parcela.status === 'PAGO' || parcela.status === 'RECEBIDO').length;
   const parcelasCanceladas = parcelas.filter(parcela => parcela.status === 'CANCELADO').length;
   const situacaoGeral = parcelasPagas + parcelasCanceladas === parcelas.length
     ? parcelasPagas > 0 ? 'PAGO' : 'CANCELADO'
     : parcelasPagas + parcelasCanceladas > 0 ? 'PARCIAL' : 'ABERTO';
-  const contaEditavel = parcelas.length > 0 && parcelas.every(parcela =>
-    parcela.status !== 'PAGO' && parcela.status !== 'RECEBIDO' && parcela.status !== 'CANCELADO'
-      && !parcela.dataRecebimento && !parcela.dataCancelamento);
   const formasPagamento = [...new Set(parcelas.map(parcela => parcela.nomeFormaPagamento).filter(Boolean))].join(', ') || '—';
 
   return (
@@ -76,11 +74,6 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
           <TrendingUp size={24} className="page-title-icon" />
           <h1 className="page-title">Visualizar Conta a Receber</h1>
         </div>
-        {conta.matriculaId == null && (!onClose || contaEditavel) && (
-          <button className="btn-secondary" onClick={() => onEdit ? onEdit(conta.id) : navigate(`/contas-receber/editar/${conta.id}`)}>
-            <Pencil size={16} /> Editar
-          </button>
-        )}
       </div>
 
       <div className="form-card">
@@ -147,7 +140,7 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
                 <tr>
                   <th>Parcela</th>
                   <th>Vencimento</th>
-                  <th>Valor</th>
+                  <th>Valor no prazo / base</th>
                   <th>Situação</th>
                   <th>Recebido em</th>
                   <th>Cancelado em</th>
@@ -158,7 +151,7 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
                     <tr key={parcela.id}>
                       <td>{parcela.numParcela}</td>
                       <td>{fmtData(parcela.dataVencimento)}</td>
-                      <td>{fmtMoeda(parcela.valorParcela)}</td>
+                      <td>{fmtMoeda(parcela.valorNoPrazo ?? parcela.valorParcela)}</td>
                       <td>{STATUS_LABEL[parcela.status] ?? parcela.status}</td>
                       <td>{fmtData(parcela.dataRecebimento)}{parcela.valorRecebido != null ? ` (${fmtMoeda(parcela.valorRecebido)})` : ''}</td>
                       <td>{fmtData(parcela.dataCancelamento)}</td>
@@ -170,7 +163,7 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
 
           {/* Taxas */}
           <div className="form-section">
-            <h2 className="form-section-title">Taxas</h2>
+            <h2 className="form-section-title">Taxas das parcelas em aberto</h2>
             <div className="form-row">
               <div className="view-group">
                 <span className="view-label">Juros por parcela</span>
@@ -211,11 +204,6 @@ export default function ContaReceberViewPage({ contaId, onClose, onEdit }: { con
           </div>
 
           <div className="form-page-footer">
-            {onClose && conta.matriculaId == null && contaEditavel && (
-              <button className="btn-primary" onClick={() => onEdit ? onEdit(conta.id) : navigate(`/contas-receber/editar/${conta.id}`)}>
-                Editar
-              </button>
-            )}
             <button className="btn-secondary" onClick={() => onClose ? onClose() : navigate('/contas-receber')}>
               {onClose ? 'Fechar' : 'Voltar'}
             </button>

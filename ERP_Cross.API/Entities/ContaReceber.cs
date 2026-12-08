@@ -8,9 +8,11 @@ public class ContaReceber
     public string? Modelo { get; set; }
     public string? Serie { get; set; }
     public int? MatriculaId { get; set; }
+    public long? NotaVendaId { get; set; }
     public int ClienteId { get; set; }
     public int NumParcela { get; set; }
     public decimal ValorParcela { get; set; }
+    public decimal? ValorNoPrazo { get; set; }
     public DateTime DataEmissao { get; set; }
     public DateTime DataVencimento { get; set; }
     public DateTime? DataRecebimento { get; set; }

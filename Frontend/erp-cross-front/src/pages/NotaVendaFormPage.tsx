@@ -1008,7 +1008,7 @@ export default function NotaVendaFormPage({ onClose }: { onClose?: () => void } 
                         <th>PARCELA</th>
                         <th>FORMA DE PAGAMENTO</th>
                         <th>DATA VENCIMENTO</th>
-                        <th>VALOR DA PARCELA</th>
+                        <th>VALOR BASE (SEM DESCONTO DE PONTUALIDADE)</th>
                       </tr>
                     </thead>
                     <tbody>

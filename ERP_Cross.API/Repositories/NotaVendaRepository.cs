@@ -26,6 +26,11 @@ public class NotaVendaRepository
     public async Task<IEnumerable<NotaVenda>> GetAllAsync()
         => await _db.QueryAsync<NotaVenda>($"SELECT {SelectColumns} {FromJoin}");
 
+    public async Task<IEnumerable<NotaVenda>> GetAbertasPorCondicaoAsync(int condicaoId, IDbTransaction transaction)
+        => await _db.QueryAsync<NotaVenda>(
+            $"SELECT {SelectColumns} {FromJoin} WHERE nv.CondicaoPagamentoId=@CondicaoId AND nv.Ativo=1 AND UPPER(COALESCE(nv.Status, 'ABERTA'))<>'CANCELADO' ORDER BY nv.Id FOR UPDATE",
+            new { CondicaoId = condicaoId }, transaction);
+
     public async Task<NotaVenda?> GetByKeyAsync(string numeroNota, string modelo, string serie, int clienteId, long? excludeId = null, IDbTransaction? transaction = null)
         => await _db.QueryFirstOrDefaultAsync<NotaVenda>(
             $"SELECT {SelectColumns} {FromJoin} WHERE nv.NumeroNota=@NumeroNota AND nv.Modelo=@Modelo AND nv.Serie=@Serie AND nv.ClienteId=@ClienteId AND (@ExcludeId IS NULL OR nv.Id<>@ExcludeId)" + (transaction != null ? " FOR UPDATE" : ""),

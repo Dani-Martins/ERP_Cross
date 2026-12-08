@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CreditCard, Plus, Search, X, Eye, Pencil, Trash2 } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { FormaPagamentoService } from '../services/formaPagamentoService';
 import type { FormaPagamentoView } from '../types/entities';
 import FormaPagamentoFormPage from './FormaPagamentoFormPage';
@@ -18,6 +19,7 @@ export default function FormasPagamentoPage() {
   // Estado de ação: qual ID está sendo acionado
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => { load(); }, []);
 
@@ -40,19 +42,22 @@ export default function FormasPagamentoPage() {
       filterStatus === 'todos' ? true :
       filterStatus === 'ativos' ? f.ativo : !f.ativo;
     const matchSearch = !search ||
-      f.nomeFormaPagamento.toLowerCase().includes(search.toLowerCase());
+      f.id.toString().includes(search.trim()) || f.nomeFormaPagamento.toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchSearch;
   });
 
   async function handleDelete() {
     if (deleteId == null) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await FormaPagamentoService.remove(deleteId);
       setDeleteId(null);
       load();
-    } catch {
-      setDeleteId(null);
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a forma de pagamento. Tente novamente.'
+        : 'Não foi possível excluir a forma de pagamento. Tente novamente.');
     } finally {
       setDeleting(false);
     }
@@ -79,7 +84,7 @@ export default function FormasPagamentoPage() {
             <Search size={15} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -131,7 +136,7 @@ export default function FormasPagamentoPage() {
                     <button className="btn-icon btn-edit" title="Editar" onClick={() => setEditingId(f.id)}>
                       <Pencil size={16} />
                     </button>
-                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => setDeleteId(f.id)}>
+                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => { setDeleteError(''); setDeleteId(f.id); }}>
                       <Trash2 size={16} />
                     </button>
                   </td>
@@ -173,6 +178,7 @@ export default function FormasPagamentoPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta forma de pagamento? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

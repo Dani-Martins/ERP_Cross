@@ -7,6 +7,7 @@ public class Cliente : ModeloPessoa
     public bool Pf { get; set; } = true;
     public DateTime? DataNascimento { get; set; }
     public string? Sexo { get; set; }
+    public decimal LimiteCredito { get; set; }
     public int? IdCondicaoPagamento { get; set; }
     public bool FuncionalKids { get; set; } = false;
     public string? NomeResponsavel { get; set; }

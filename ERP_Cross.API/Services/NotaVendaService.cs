@@ -49,17 +49,14 @@ public class NotaVendaService
         if ((dto.Itens == null || dto.Itens.Count == 0) && !dto.PlanoId.HasValue)
             throw new ArgumentException("Adicione ao menos um produto ou um plano antes de salvar a nota de venda.");
 
-        var existing = await _repository.GetByKeyAsync(dto.NumeroNota, dto.Modelo, dto.Serie, dto.ClienteId);
-        if (existing != null)
-            throw new InvalidOperationException($"Este cliente já possui uma nota com Número '{dto.NumeroNota}', Modelo '{dto.Modelo}' e Série '{dto.Serie}'.");
-
+        var totalProdutos = dto.Itens?.Sum(i => Math.Round((i.PrecoUnit - i.Desconto) * i.Quantidade, 2, MidpointRounding.AwayFromZero)) ?? 0;
         var n = new NotaVenda
         {
             NumeroNota = dto.NumeroNota, Modelo = dto.Modelo, Serie = dto.Serie, ClienteId = dto.ClienteId,
             DataEmissao = dto.DataEmissao, TransportadoraId = dto.TransportadoraId, PlacaVeiculo = dto.PlacaVeiculo,
             TipoFrete = dto.TipoFrete, ValorFrete = dto.ValorFrete, Desconto = dto.Desconto,
-            TotalProdutos = dto.TotalProdutos,
-            TotalPagar = dto.TotalProdutos + dto.ValorFrete - dto.Desconto,
+            TotalProdutos = totalProdutos,
+            TotalPagar = totalProdutos + dto.ValorFrete - dto.Desconto,
             CondicaoPagamentoId = dto.CondicaoPagamentoId,
             Observacao = dto.Observacao, Status = dto.Status,
             Ativo = dto.Ativo
@@ -69,13 +66,16 @@ public class NotaVendaService
         try
         {
             using var transaction = _db.BeginTransaction();
+            if (!await _matriculas.BloquearClienteAsync(dto.ClienteId, transaction))
+                throw new ArgumentException("O cliente selecionado não existe.");
+            var existing = await _repository.GetByKeyAsync(dto.NumeroNota, dto.Modelo, dto.Serie, dto.ClienteId, transaction: transaction);
+            if (existing != null)
+                throw new InvalidOperationException($"Este cliente já possui uma nota com Número '{dto.NumeroNota}', Modelo '{dto.Modelo}' e Série '{dto.Serie}'.");
             Matricula? matricula = null;
             if (dto.PlanoId.HasValue)
             {
                 if (!n.Ativo || string.Equals(n.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase))
                     throw new ArgumentException("Não é possível vender um plano em uma nota inativa ou cancelada.");
-                if (!await _matriculas.BloquearClienteAsync(dto.ClienteId, transaction))
-                    throw new ArgumentException("O cliente selecionado não existe.");
                 var plano = await _planos.GetByIdAsync(dto.PlanoId.Value, transaction);
                 if (plano == null || !plano.Ativo)
                     throw new ArgumentException("O plano selecionado não existe ou está inativo.");
@@ -94,6 +94,8 @@ public class NotaVendaService
                 n.DuracaoPlanoMeses = plano.DuracaoMeses;
                 n.TotalPagar += plano.Valor;
             }
+            if (n.TotalPagar < 0)
+                throw new ArgumentException("O desconto não pode resultar em um total negativo.");
             if (!await _repository.InsertAsync(n, transaction))
                 throw new InvalidOperationException("Não foi possível salvar a nota de venda.");
             if (matricula != null)
@@ -125,6 +127,9 @@ public class NotaVendaService
                 return false;
             n = await _repository.GetByKeyAsync(numeroNota, modelo, serie, clienteId, transaction: transaction);
             if (n == null) return false;
+            var totalAnterior = n.TotalPagar;
+            var condicaoAnterior = n.CondicaoPagamentoId;
+            var emissaoAnterior = n.DataEmissao.Date;
             if (n.PlanoId.HasValue && n.DataEmissao.Date != dto.DataEmissao.Date)
                 throw new ArgumentException("Não é possível alterar a data de emissão de uma nota com matrícula.");
             if (dto.PlanoId.HasValue && dto.PlanoId != n.PlanoId)
@@ -154,15 +159,25 @@ public class NotaVendaService
 
             n.DataEmissao = dto.DataEmissao; n.TransportadoraId = dto.TransportadoraId;
             n.PlacaVeiculo = dto.PlacaVeiculo; n.TipoFrete = dto.TipoFrete; n.ValorFrete = dto.ValorFrete;
-            n.Desconto = dto.Desconto; n.TotalProdutos = dto.TotalProdutos;
-            n.TotalPagar = dto.TotalProdutos + (n.ValorPlano ?? 0) + dto.ValorFrete - dto.Desconto;
+            var totalProdutos = dto.Itens != null
+                ? dto.Itens.Sum(i => Math.Round((i.PrecoUnit - i.Desconto) * i.Quantidade, 2, MidpointRounding.AwayFromZero))
+                : (await _produtosNota.GetByNotaVendaAsync(numeroNota, modelo, serie, clienteId, transaction))
+                    .Where(i => i.Ativo).Sum(i => Math.Round((i.PrecoUnit - i.Desconto) * i.Quantidade, 2, MidpointRounding.AwayFromZero));
+            n.Desconto = dto.Desconto; n.TotalProdutos = totalProdutos;
+            n.TotalPagar = totalProdutos + (n.ValorPlano ?? 0) + dto.ValorFrete - dto.Desconto;
+            if (n.TotalPagar < 0)
+                throw new ArgumentException("O desconto não pode resultar em um total negativo.");
             n.CondicaoPagamentoId = dto.CondicaoPagamentoId; n.Observacao = dto.Observacao; n.Status = dto.Status;
             n.Ativo = dto.Ativo;
             if (!await _repository.UpdateAsync(n, transaction))
                 throw new InvalidOperationException("Não foi possível atualizar a nota de venda.");
             if (dto.Itens != null)
                 await SalvarItensAsync(n, dto.Itens, transaction);
-            await _contasReceber.SincronizarDaNotaAsync(n, transaction);
+            if (n.Ativo && !string.Equals(n.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase)
+                && (n.TotalPagar != totalAnterior || n.CondicaoPagamentoId != condicaoAnterior || n.DataEmissao.Date != emissaoAnterior))
+                await _contasReceber.ReparcelarDaNotaAsync(n, transaction, totalAnterior);
+            else
+                await _contasReceber.SincronizarDaNotaAsync(n, transaction);
             transaction.Commit();
         }
         finally
@@ -178,8 +193,9 @@ public class NotaVendaService
             throw new ArgumentException("Não é possível alterar itens de uma nota de venda inativa ou cancelada.");
         if (itens.Count == 0 && !nota.PlanoId.HasValue)
             throw new ArgumentException("A nota de venda deve conter ao menos um produto ou um plano.");
-        if (itens.Any(i => i.Quantidade <= 0 || !i.Ativo) || itens.Select(i => i.ProdutoId).Distinct().Count() != itens.Count)
-            throw new ArgumentException("Informe itens ativos com quantidade positiva e sem produtos repetidos.");
+        if (itens.Any(i => i.Quantidade <= 0 || !i.Ativo || i.PrecoUnit < 0 || i.Desconto < 0 || i.Desconto > i.PrecoUnit)
+            || itens.Select(i => i.ProdutoId).Distinct().Count() != itens.Count)
+            throw new ArgumentException("Informe itens ativos com quantidade positiva, preço e desconto válidos e sem produtos repetidos.");
 
         var existentes = (await _produtosNota.GetByNotaVendaAsync(nota.NumeroNota, nota.Modelo, nota.Serie, nota.ClienteId, transaction))
             .Where(i => i.Ativo).ToDictionary(i => i.ProdutoId);
@@ -220,9 +236,9 @@ public class NotaVendaService
             if (!nota.Ativo) return "A nota de venda está inativa.";
             if (string.Equals(nota.Status, "CANCELADO", StringComparison.OrdinalIgnoreCase))
                 return "A nota de venda já está cancelada.";
-            var contas = await _contasReceber.GetByNotaAsync(numeroNota, modelo, serie, clienteId, transaction);
+            var contas = await _contasReceber.GetByNotaAsync(nota, transaction);
             if (!(nota.PlanoId.HasValue && nota.TotalPagar == 0 && !contas.Any())
-                && !await _contasReceber.CancelarDaNotaAsync(numeroNota, modelo, serie, clienteId, transaction))
+                && !await _contasReceber.CancelarDaNotaAsync(nota, transaction))
                 return "Não é possível cancelar a conta: ela não está aberta, já foi cancelada ou possui parcela paga.";
 
             var itens = await _produtosNota.GetByNotaVendaAsync(numeroNota, modelo, serie, clienteId, transaction);
@@ -276,7 +292,7 @@ public class NotaVendaService
         return true;
     }
 
-    public async Task<int> SincronizarContasReceberAsync()
+    public async Task<(int ParcelasCriadas, List<long> NotasPendentes)> SincronizarContasReceberAsync()
         => await _contasReceber.SincronizarNotasDeVendaAsync();
 
     public async Task<string> GetNextNumeroNotaAsync(string modelo, string serie)

@@ -28,18 +28,15 @@ public class ParcelaCondicaoPagamentoController(ParcelaCondicaoPagamentoService 
     }
 
     [HttpPost]
-    public async Task<ActionResult<ParcelaCondicaoPagamentoView>> Create(CreateParcelaCondicaoPagamentoDto dto)
-    {
-        var item = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
-    }
+    public IActionResult Create(CreateParcelaCondicaoPagamentoDto dto)
+        => Conflict(new { message = "Salve as parcelas junto com a condição de pagamento." });
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, UpdateParcelaCondicaoPagamentoDto dto)
-        => await _service.UpdateAsync(id, dto) ? NoContent() : NotFound();
+    public IActionResult Update(int id, UpdateParcelaCondicaoPagamentoDto dto)
+        => Conflict(new { message = "Salve as parcelas junto com a condição de pagamento." });
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
-        => await _service.DeleteAsync(id) ? NoContent() : NotFound();
+    public IActionResult Delete(int id)
+        => Conflict(new { message = "Salve as parcelas junto com a condição de pagamento." });
 }
 

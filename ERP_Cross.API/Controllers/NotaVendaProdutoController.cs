@@ -52,6 +52,9 @@ public class NotaVendaProdutoController(NotaVendaProdutoService service) : Contr
 
     [HttpDelete("{numeroNota}/{modelo}/{serie}/{clienteId:int}/{produtoId:int}")]
     public async Task<IActionResult> Delete(string numeroNota, string modelo, string serie, int clienteId, int produtoId)
-        => await _service.DeleteAsync(numeroNota, modelo, serie, clienteId, produtoId) ? NoContent() : NotFound();
+    {
+        try { return await _service.DeleteAsync(numeroNota, modelo, serie, clienteId, produtoId) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
 }
 

@@ -22,7 +22,8 @@ interface ParcelaLocal {
 let _keyCounter = 1;
 function nextKey() { return _keyCounter++; }
 
-const EMPTY: CondicaoPagamentoCreate = {
+type CondicaoForm = Omit<CondicaoPagamentoCreate, 'parcelas'>;
+const EMPTY: CondicaoForm = {
   nomeCondicao: '', taxaJuros: 0, multa: 0, desconto: 0, ativo: true,
 };
 
@@ -37,10 +38,9 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreat
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
-  const [form, setForm] = useState<CondicaoPagamentoCreate>(EMPTY);
+  const [form, setForm] = useState<CondicaoForm>(EMPTY);
   const [nomeBase, setNomeBase] = useState('');
   const [parcelas, setParcelas] = useState<ParcelaLocal[]>([]);
-  const [deletedIds, setDeletedIds] = useState<number[]>([]);
   const [formas, setFormas] = useState<FormaPagamentoView[]>([]);
   const [selectedForma, setSelectedForma] = useState<FormaPagamentoView | null>(null);
   const [showFormaLookup, setShowFormaLookup] = useState(false);
@@ -119,8 +119,7 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreat
       : '';
     setForm(prev => ({ ...prev, nomeCondicao: derivado }));
     if (!forma.aceitaParcela) {
-      setDeletedIds(prev => [...prev, ...parcelas.filter(p => p.id).map(p => p.id!)]);
-      setParcelas([{ _key: nextKey(), numero: 1, dias: 0, percentual: 100, formaPagamentoId: forma.id }]);
+      setParcelas([{ _key: nextKey(), id: parcelas[0]?.id, numero: 1, dias: 0, percentual: 100, formaPagamentoId: forma.id }]);
     } else {
       // Atualiza o formaPagamentoId de todas as parcelas existentes
       setParcelas(prev => prev.map(p => ({ ...p, formaPagamentoId: forma.id })));
@@ -129,23 +128,23 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreat
 
   const aceitaParcela = selectedForma?.aceitaParcela ?? false;
   const somaPercent = parcelas.reduce((acc, p) => acc + (Number(p.percentual) || 0), 0);
-  const somaOk = Math.abs(somaPercent - 100) < 0.01;
+  const somaOk = Math.round(somaPercent * 100) === 10000;
   const formasFiltradas = formas.filter(f =>
     f.nomeFormaPagamento.toLowerCase().includes(formaSearch.toLowerCase())
   );
 
   function handleGerar() {
     if (!selectedForma) return;
-    const n = Math.max(1, numGerar);
+    const n = Math.min(99, Math.max(1, Math.floor(numGerar)));
     const base = parseFloat((100 / n).toFixed(2));
     const novas: ParcelaLocal[] = Array.from({ length: n }, (_, i) => ({
       _key: nextKey(),
+      id: parcelas[i]?.id,
       numero: i + 1,
       dias: (i + 1) * 30,
       percentual: i < n - 1 ? base : parseFloat((100 - base * (n - 1)).toFixed(2)),
       formaPagamentoId: selectedForma.id,
     }));
-    setDeletedIds(prev => [...prev, ...parcelas.filter(p => p.id).map(p => p.id!)]);
     setParcelas(novas);
   }
 
@@ -159,8 +158,6 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreat
 
   function handleRemover(key: number) {
     setParcelas(prev => {
-      const removed = prev.find(p => p._key === key);
-      if (removed?.id) setDeletedIds(d => [...d, removed.id!]);
       return prev.filter(p => p._key !== key).map((p, i) => ({ ...p, numero: i + 1 }));
     });
   }
@@ -173,16 +170,19 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreat
     e.preventDefault();
     if (!nomeBase.trim()) { setError('Condição de Pagamento é obrigatória.'); return; }
     if (!selectedForma) { setError('Selecione a Forma de Pagamento.'); return; }
-    if (aceitaParcela) {
-      if (parcelas.length === 0) { setError('Adicione pelo menos uma parcela.'); return; }
-      if (!somaOk) { setError(`A soma dos percentuais deve ser 100%. Atual: ${somaPercent.toFixed(2)}%`); return; }
-    }
+    if (parcelas.length === 0 || parcelas.length > 99) { setError('Informe de 1 a 99 parcelas.'); return; }
+    if (parcelas.some(p => p.percentual <= 0 || !Number.isInteger(p.dias) || p.dias < 0)) { setError('Informe percentuais positivos e dias não negativos para todas as parcelas.'); return; }
+    if (!somaOk) { setError(`A soma dos percentuais deve ser 100%. Atual: ${somaPercent.toFixed(2)}%`); return; }
+    if (form.taxaJuros < 0 || form.multa < 0 || form.desconto < 0 || form.desconto >= 100) { setError('Informe juros e multa não negativos e desconto entre 0 e menos de 100%.'); return; }
 
     setSaving(true);
     setError('');
     try {
       let condicaoId: number;
-      const payload = { ...form, nomeCondicao: nomeCompleto };
+      const payload: CondicaoPagamentoCreate = {
+        ...form, nomeCondicao: nomeCompleto,
+        parcelas: parcelas.map(p => ({ id: p.id, numero: p.numero, dias: p.dias, percentual: p.percentual, formaPagamentoId: selectedForma.id })),
+      };
       if (isEdit) {
         await CondicaoPagamentoService.update(Number(id), payload);
         condicaoId = Number(id);
@@ -190,17 +190,6 @@ export default function CondicaoPagamentoFormPage({ condicaoId, onClose, onCreat
         const res = await CondicaoPagamentoService.create(payload);
         condicaoId = res.data.id;
       }
-
-      await Promise.all(deletedIds.map(did => ParcelaCondicaoPagamentoService.remove(did)));
-      await Promise.all(parcelas.map(p => {
-        const payload = {
-          numero: p.numero, dias: p.dias, percentual: p.percentual,
-          condicaoPagamentoId: condicaoId, formaPagamentoId: selectedForma!.id, ativo: true,
-        };
-        return p.id
-          ? ParcelaCondicaoPagamentoService.update(p.id, payload)
-          : ParcelaCondicaoPagamentoService.create(payload);
-      }));
 
       if (onCreated && !isEdit) onCreated(condicaoId, nomeCompleto);
       else if (onClose) onClose();

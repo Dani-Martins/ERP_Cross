@@ -160,6 +160,8 @@ export default function ClienteFormPage({ clienteId, onClose, onCreated, lookupZ
       if (!isValidRG) { setError(form.pf ? 'RG inválido.' : 'Inscrição Estadual inválida.'); return; }
     }
     
+    if (form.pf && !form.dataNascimento) { setError('Data de nascimento é obrigatória para pessoa física.'); return; }
+
     // Validar idade se Pessoa Física
     if (form.pf && form.dataNascimento) {
       const idade = calcularIdade(form.dataNascimento);
@@ -222,7 +224,7 @@ export default function ClienteFormPage({ clienteId, onClose, onCreated, lookupZ
       else navigate('/clientes');
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
-      if (axiosErr.response?.status === 409) {
+      if (axiosErr.response?.status === 400 || axiosErr.response?.status === 409) {
         setError(axiosErr.response.data?.message ?? 'Conflito nos dados informados.');
       } else {
         setError('Erro ao salvar. Verifique os dados e tente novamente.');
@@ -354,7 +356,7 @@ export default function ClienteFormPage({ clienteId, onClose, onCreated, lookupZ
               {form.pf && (
                 <>
                   <div className="form-group cliente-data-field">
-                    <label htmlFor="dataNascimento">Data de Nascimento</label>
+                    <label htmlFor="dataNascimento">Data de Nascimento *</label>
                     <input
                       id="dataNascimento"
                       type="date"

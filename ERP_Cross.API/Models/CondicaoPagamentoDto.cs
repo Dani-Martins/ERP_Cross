@@ -11,6 +11,8 @@ public class CreateCondicaoPagamentoDto
     public decimal Multa { get; set; }
     public decimal Desconto { get; set; }
     public bool Ativo { get; set; } = true;
+    [Required]
+    public List<ParcelaCondicaoPagamentoSalvarDto>? Parcelas { get; set; }
 }
 
 public class UpdateCondicaoPagamentoDto
@@ -21,6 +23,17 @@ public class UpdateCondicaoPagamentoDto
     public decimal Multa { get; set; }
     public decimal Desconto { get; set; }
     public bool Ativo { get; set; } = true;
+    [Required]
+    public List<ParcelaCondicaoPagamentoSalvarDto>? Parcelas { get; set; }
+}
+
+public class ParcelaCondicaoPagamentoSalvarDto
+{
+    public int? Id { get; set; }
+    public int Numero { get; set; }
+    public int Dias { get; set; }
+    public decimal Percentual { get; set; }
+    public int FormaPagamentoId { get; set; }
 }
 
 public class CondicaoPagamentoView

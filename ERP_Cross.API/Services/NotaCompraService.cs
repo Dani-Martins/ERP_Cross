@@ -35,17 +35,22 @@ public class NotaCompraService
 
     public async Task<NotaCompra> CreateAsync(CreateNotaCompraDto dto)
     {
+        if (dto.Itens == null || dto.Itens.Count == 0)
+            throw new ArgumentException("Adicione ao menos um produto antes de salvar a nota de compra.");
+
         var existing = await _repository.GetByNumeroModeloSerieAsync(dto.NumeroNota, dto.Modelo, dto.Serie, dto.FornecedorId);
         if (existing != null)
             throw new InvalidOperationException($"Este fornecedor já possui uma nota com Número '{dto.NumeroNota}', Modelo '{dto.Modelo}' e Série '{dto.Serie}'.");
 
+        var totalProdutos = dto.Itens.Sum(i => Math.Round((i.PrecoUnit - i.DescontoUnit) * i.Quantidade, 2, MidpointRounding.AwayFromZero));
+        var valorFrete = string.Equals(dto.TipoFrete, "FOB", StringComparison.OrdinalIgnoreCase) ? dto.ValorFrete : 0;
         var n = new NotaCompra
         {
             FornecedorId = dto.FornecedorId, Modelo = dto.Modelo, Serie = dto.Serie, NumeroNota = dto.NumeroNota,
             DataEmissao = dto.DataEmissao, DataChegada = dto.DataChegada, ChaveAcesso = dto.ChaveAcesso, TipoFrete = dto.TipoFrete,
-            ValorFrete = dto.ValorFrete, ValorSeguro = dto.ValorSeguro, OutrasDespesas = dto.OutrasDespesas,
-            TotalProdutos = dto.TotalProdutos,
-            TotalPagar = dto.TotalProdutos + dto.ValorFrete + dto.ValorSeguro + dto.OutrasDespesas,
+            ValorFrete = valorFrete, ValorSeguro = dto.ValorSeguro, OutrasDespesas = dto.OutrasDespesas,
+            TotalProdutos = totalProdutos,
+            TotalPagar = totalProdutos + valorFrete + dto.ValorSeguro + dto.OutrasDespesas,
             CondicaoPagamentoId = dto.CondicaoPagamentoId, TransportadoraId = dto.TransportadoraId,
             PlacaVeiculo = dto.PlacaVeiculo, Observacao = dto.Observacao, Status = dto.Status,
             Ativo = dto.Ativo
@@ -56,8 +61,7 @@ public class NotaCompraService
         {
             using var transaction = _db.BeginTransaction();
             n.Id = await _repository.InsertAsync(n, transaction);
-            if (dto.Itens != null)
-                await SalvarItensAsync(n, dto.Itens, transaction);
+            await SalvarItensAsync(n, dto.Itens, transaction);
             await _contasPagar.SincronizarDaNotaAsync(n, transaction);
             transaction.Commit();
             return n;

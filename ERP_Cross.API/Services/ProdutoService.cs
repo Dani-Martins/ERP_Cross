@@ -28,6 +28,7 @@ public class ProdutoService
             LucroPercentual = dto.LucroPercentual,
             Estoque = 0, EstoqueMinimo = 0, Ativo = dto.Ativo
         };
+        Validar(p);
         p.Id = await _repository.InsertAsync(p);
         return p;
     }
@@ -50,6 +51,7 @@ public class ProdutoService
         p.PrecoVenda = dto.PrecoVenda;
         p.Ativo = dto.Ativo;
 
+        Validar(p);
         return await _repository.UpdateAsync(p);
     }
 
@@ -63,6 +65,16 @@ public class ProdutoService
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
             throw new InvalidOperationException("Não é possível excluir ou inativar este produto: existem vínculos ativos. Exclua ou desvincule esses vínculos primeiro.");
+    }
+
+    private static void Validar(Produto produto)
+    {
+        if (string.IsNullOrWhiteSpace(produto.NomeProduto) || string.IsNullOrWhiteSpace(produto.CodigoBarras))
+            throw new ArgumentException("Nome e código de barras são obrigatórios.");
+        if (produto.UnidadeId is null or <= 0 || produto.MarcaId is null or <= 0 || produto.CategoriaId is null or <= 0)
+            throw new ArgumentException("Unidade, marca e categoria são obrigatórias.");
+        if (produto.PrecoVenda <= 0)
+            throw new ArgumentException("Preço de venda deve ser maior que zero.");
     }
 }
 

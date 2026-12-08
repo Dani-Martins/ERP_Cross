@@ -171,7 +171,7 @@ export default function FornecedorFormPage({ fornecedorId, onClose, onSaved, loo
       else navigate('/fornecedores');
     } catch (err) {
       const axiosErr = err as AxiosError<{ message: string }>;
-      if (axiosErr.response?.status === 409) {
+      if (axiosErr.response?.status === 400 || axiosErr.response?.status === 409) {
         setError(axiosErr.response.data?.message ?? 'Conflito de dados.');
       } else {
         setError('Erro ao salvar fornecedor.');

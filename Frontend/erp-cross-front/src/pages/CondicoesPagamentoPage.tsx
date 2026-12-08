@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Plus, Search, X, Eye, Pencil, Trash2 } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { CondicaoPagamentoService } from '../services/condicaoPagamentoService';
 import type { CondicaoPagamentoView } from '../types/entities';
 import CondicaoPagamentoFormPage from './CondicaoPagamentoFormPage';
@@ -22,6 +23,7 @@ export default function CondicoesPagamentoPage() {
   // Estado de ação: qual ID está sendo acionado
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => { load(); }, []);
 
@@ -44,17 +46,25 @@ export default function CondicoesPagamentoPage() {
       filterStatus === 'todos' ? true :
       filterStatus === 'ativos' ? c.ativo : !c.ativo;
     const matchSearch = !search ||
-      c.nomeCondicao.toLowerCase().includes(search.toLowerCase());
+      c.id.toString().includes(search.trim()) || c.nomeCondicao.toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchSearch;
   });
 
   async function handleDelete() {
     if (deleteId == null) return;
     setDeleting(true);
-    await CondicaoPagamentoService.remove(deleteId);
-    setDeleteId(null);
-    setDeleting(false);
-    load();
+    setDeleteError('');
+    try {
+      await CondicaoPagamentoService.remove(deleteId);
+      setDeleteId(null);
+      load();
+    } catch (err) {
+      setDeleteError(isAxiosError<{ message: string }>(err)
+        ? err.response?.data?.message ?? 'Não foi possível excluir a condição de pagamento. Tente novamente.'
+        : 'Não foi possível excluir a condição de pagamento. Tente novamente.');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -78,7 +88,7 @@ export default function CondicoesPagamentoPage() {
             <Search size={15} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por nome..."
+              placeholder="Buscar por ID ou nome..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -130,7 +140,7 @@ export default function CondicoesPagamentoPage() {
                     <button className="btn-icon btn-edit" title="Editar" onClick={() => setEditingId(c.id)}>
                       <Pencil size={16} />
                     </button>
-                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => setDeleteId(c.id)}>
+                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => { setDeleteError(''); setDeleteId(c.id); }}>
                       <Trash2 size={16} />
                     </button>
                   </td>
@@ -172,6 +182,7 @@ export default function CondicoesPagamentoPage() {
             </div>
             <div className="modal-body">
               <p>Tem certeza que deseja excluir esta condição de pagamento? Esta ação só pode ser desfeita por um Administrador.</p>
+              {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             </div>
             <div className="modal-footer">
               <button className="btn-danger" onClick={handleDelete} disabled={deleting}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { TrendingDown, Pencil } from 'lucide-react';
+import { TrendingDown } from 'lucide-react';
 import { ContaPagarService } from '../services/contasService';
 import type { ContaPagarView, ContaPagarParcela } from '../types/entities';
 import './PaisesPage.css';
@@ -27,7 +27,7 @@ function statusClass(s: string) {
   return 'status-badge';
 }
 
-export default function ContaPagarViewPage({ contaId, onClose, onEdit }: { contaId?: number; onClose?: () => void; onEdit?: (id: number) => void } = {}) {
+export default function ContaPagarViewPage({ contaId, onClose }: { contaId?: number; onClose?: () => void } = {}) {
   const routeParams = useParams<{ id: string }>();
   const id = contaId?.toString() ?? routeParams.id;
   const navigate = useNavigate();
@@ -61,11 +61,6 @@ export default function ContaPagarViewPage({ contaId, onClose, onEdit }: { conta
           <TrendingDown size={24} className="page-title-icon" />
           <h1 className="page-title">Visualizar Conta a Pagar</h1>
         </div>
-        {(!onClose || (conta.status === 'ABERTO' && parcelas.every(parcela => !parcela.pago && !parcela.cancelada))) && (
-          <button className="btn-secondary" onClick={() => onEdit ? onEdit(conta.id) : navigate(`/contas-pagar/editar/${conta.id}`)}>
-            <Pencil size={16} /> Editar
-          </button>
-        )}
       </div>
 
       <div className="form-card">
@@ -108,7 +103,7 @@ export default function ContaPagarViewPage({ contaId, onClose, onEdit }: { conta
                 <span className="view-value">{fmtData(conta.dataEmissao)}</span>
               </div>
               <div className="view-group">
-                <span className="view-label">Valor Total</span>
+                <span className="view-label">{conta.notaCompraId != null ? 'Valor Total Base' : 'Valor Total'}</span>
                 <span className="view-value"><strong>{fmtMoeda(conta.valorTotal)}</strong></span>
               </div>
             </div>
@@ -130,17 +125,17 @@ export default function ContaPagarViewPage({ contaId, onClose, onEdit }: { conta
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Pago em</th><th>Cancelado em</th>
+                  <th>Parcela</th><th>Vencimento</th><th>Valor no prazo / base</th><th>Situação</th><th>Pago em</th><th>Cancelado em</th>
                 </tr>
               </thead>
               <tbody>
                 {parcelas.map(p => (
                   <tr key={p.id}>
-                    <td>{p.numParcela}/{conta.numParcela}</td>
+                    <td>{parcelas.some(item => item.numParcela > conta.numParcela) ? p.numParcela : `${p.numParcela}/${conta.numParcela}`}</td>
                     <td>{fmtData(p.dataVencimento)}</td>
-                    <td>{fmtMoeda(p.valorParcela)}</td>
+                    <td>{fmtMoeda(p.valorNoPrazo ?? p.valorParcela)}</td>
                     <td>{p.pago ? 'Paga' : p.cancelada ? 'Cancelada' : 'Em aberto'}</td>
-                    <td>{fmtData(p.dataPagamento)}</td>
+                    <td>{fmtData(p.dataPagamento)}{p.valorPago != null ? ` (${fmtMoeda(p.valorPago)})` : ''}</td>
                     <td>{fmtData(p.dataCancelamento)}</td>
                   </tr>
                 ))}
@@ -150,7 +145,7 @@ export default function ContaPagarViewPage({ contaId, onClose, onEdit }: { conta
 
           {/* Encargos */}
           <div className="form-section">
-            <h2 className="form-section-title">Taxas</h2>
+            <h2 className="form-section-title">Taxas das parcelas em aberto</h2>
             <div className="form-row">
               <div className="view-group">
                 <span className="view-label">Juros por parcela (%)</span>
@@ -191,11 +186,6 @@ export default function ContaPagarViewPage({ contaId, onClose, onEdit }: { conta
           </div>
 
           <div className="form-page-footer">
-            {onClose && conta.status === 'ABERTO' && parcelas.every(parcela => !parcela.pago && !parcela.cancelada) && (
-              <button className="btn-primary" onClick={() => onEdit ? onEdit(conta.id) : navigate(`/contas-pagar/editar/${conta.id}`)}>
-                Editar
-              </button>
-            )}
             <button className="btn-secondary" onClick={() => onClose ? onClose() : navigate('/contas-pagar')}>
               {onClose ? 'Fechar' : 'Voltar'}
             </button>

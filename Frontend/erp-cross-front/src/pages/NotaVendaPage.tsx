@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Search, X, Eye, FileText, XCircle } from 'lucide-react';
 import { NotaVendaService } from '../services/notaVendaService';
 import { ContaReceberService } from '../services/contasService';
@@ -11,10 +11,7 @@ import './NotaCompraPage.css';
 type FiltroStatusNota = 'todos' | 'em-andamento' | 'cancelado';
 
 function obterStatusNota(nota: NotaVendaView, contasReceber: ContaReceberView[]): 'Cancelado' | '' {
-  const parcelas = contasReceber.filter(conta =>
-    conta.numeroNota === nota.numeroNota && conta.modelo === nota.modelo &&
-    conta.serie === nota.serie && conta.clienteId === nota.clienteId
-  );
+  const parcelas = contasReceber.filter(conta => conta.notaVendaId === nota.id);
   return !nota.ativo || nota.status?.toUpperCase() === 'CANCELADO' ||
     parcelas.some(conta => conta.status === 'CANCELADO' || Boolean(conta.dataCancelamento))
     ? 'Cancelado'
@@ -25,6 +22,9 @@ export default function NotaVendaPage() {
   const [notas, setNotas] = useState<NotaVendaView[]>([]);
   const [contasReceber, setContasReceber] = useState<ContaReceberView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadWarning, setLoadWarning] = useState('');
+  const loadId = useRef(0);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [notaParaVisualizar, setNotaParaVisualizar] = useState<NotaVendaView | null>(null);
   const [notaParaCancelar, setNotaParaCancelar] = useState<NotaVendaView | null>(null);
@@ -34,19 +34,25 @@ export default function NotaVendaPage() {
   const [statusFilter, setStatusFilter] = useState<FiltroStatusNota>('todos');
 
   async function load() {
+    const requestId = ++loadId.current;
     setLoading(true);
+    setLoadError('');
     try {
-      await ContaReceberService.sincronizarNotasVenda().catch(() => undefined);
+      const sincronizacao = await ContaReceberService.sincronizarNotasVenda();
       const [notasRes, contasRes] = await Promise.all([
         NotaVendaService.getAll(),
-        ContaReceberService.getAll().catch(() => ({ data: [] as ContaReceberView[] })),
+        ContaReceberService.getAll(),
       ]);
+      if (requestId !== loadId.current) return;
       setNotas(notasRes.data);
       setContasReceber(contasRes.data);
+      setLoadWarning(sincronizacao.data.notasPendentes.length
+        ? `Notas com contas de origem não identificada, preservadas sem sincronização: ${sincronizacao.data.notasPendentes.join(', ')}.`
+        : '');
     } catch {
-      setNotas([]);
+      if (requestId === loadId.current) setLoadError('Não foi possível sincronizar ou carregar as notas de venda e as contas a receber.');
     } finally {
-      setLoading(false);
+      if (requestId === loadId.current) setLoading(false);
     }
   }
 
@@ -79,7 +85,8 @@ export default function NotaVendaPage() {
   }
 
   const filtered = notas.filter((nota) => {
-    const matchBusca = (nota.numeroNota ?? '').toLowerCase().includes(search.toLowerCase()) ||
+    const matchBusca = nota.id.toString().includes(search.trim()) ||
+      (nota.numeroNota ?? '').toLowerCase().includes(search.toLowerCase()) ||
       (nota.nomeCliente ?? '').toLowerCase().includes(search.toLowerCase());
     const status = obterStatusNota(nota, contasReceber);
     const matchStatus = statusFilter === 'todos' ||
@@ -90,11 +97,12 @@ export default function NotaVendaPage() {
 
   return (
     <div className="page-container">
+      {loadWarning && <p className="form-error" role="alert">{loadWarning}</p>}
       <div className="page-header">
         <div className="page-title-area">
           <FileText size={24} className="page-title-icon" />
           <h1 className="page-title">Notas de Venda</h1>
-          <span className="page-badge">{filtered.length}</span>
+          <span className="page-badge">{loading || loadError ? '—' : filtered.length}</span>
         </div>
         <div className="page-actions">
           <div className="filter-select-group">
@@ -109,7 +117,7 @@ export default function NotaVendaPage() {
             <Search size={16} className="search-icon" />
             <input
               type="text"
-              placeholder="Buscar por número ou cliente..."
+              placeholder="Buscar por ID, número ou cliente..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -128,6 +136,8 @@ export default function NotaVendaPage() {
       <div className="table-card">
         {loading ? (
           <div className="table-loading">Carregando...</div>
+        ) : loadError ? (
+          <div className="table-empty" role="alert">{loadError} <button type="button" className="btn-secondary" onClick={() => void load()}>Tentar novamente</button></div>
         ) : filtered.length === 0 ? (
           <div className="table-empty">
             {search || statusFilter !== 'todos' ? 'Nenhuma nota encontrada para os filtros.' : 'Nenhuma nota cadastrada.'}

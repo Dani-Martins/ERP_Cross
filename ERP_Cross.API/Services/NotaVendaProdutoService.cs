@@ -11,13 +11,11 @@ public class NotaVendaProdutoService
     private readonly NotaVendaProdutoRepository _repository;
     private readonly ProdutoRepository _produtoRepository;
     private readonly NotaVendaRepository _notaRepository;
-    private readonly IDbConnection _db;
-    public NotaVendaProdutoService(NotaVendaProdutoRepository repository, ProdutoRepository produtoRepository, NotaVendaRepository notaRepository, IDbConnection db)
+    public NotaVendaProdutoService(NotaVendaProdutoRepository repository, ProdutoRepository produtoRepository, NotaVendaRepository notaRepository)
     {
         _repository = repository;
         _produtoRepository = produtoRepository;
         _notaRepository = notaRepository;
-        _db = db;
     }
 
     public async Task<IEnumerable<NotaVendaProduto>> GetByNotaVendaAsync(string numeroNota, string modelo, string serie, int clienteId)
@@ -108,22 +106,11 @@ public class NotaVendaProdutoService
             throw new ArgumentException("Produto não encontrado ou estoque insuficiente para a operação.");
     }
 
-    private async Task<T> EmTransacaoAsync<T>(Func<IDbTransaction, Task<T>> operacao, IDbTransaction? transacao)
+    private static Task<T> EmTransacaoAsync<T>(Func<IDbTransaction, Task<T>> operacao, IDbTransaction? transacao)
     {
-        if (transacao != null) return await operacao(transacao);
-        var abriuConexao = _db.State == ConnectionState.Closed;
-        if (abriuConexao) _db.Open();
-        try
-        {
-            using var transaction = _db.BeginTransaction();
-            var resultado = await operacao(transaction);
-            transaction.Commit();
-            return resultado;
-        }
-        finally
-        {
-            if (abriuConexao) _db.Close();
-        }
+        if (transacao == null)
+            throw new InvalidOperationException("Os itens devem ser alterados pela nota de venda.");
+        return operacao(transacao);
     }
 }
 

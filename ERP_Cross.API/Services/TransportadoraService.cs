@@ -23,8 +23,6 @@ public class TransportadoraService
 
     public async Task<Transportadora> CreateAsync(CreateTransportadoraDto dto)
     {
-        if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj))
-            throw new InvalidOperationException("Já existe uma transportadora cadastrada com este CPF/CNPJ.");
         if (!dto.Ativo && (dto.Veiculos.Count > 0 || dto.VeiculosNovos.Any(v => v == null || v.Ativo)))
             throw new ArgumentException("Não é possível cadastrar veículos ativos em uma transportadora inativa.");
         var t = new Transportadora
@@ -34,6 +32,9 @@ public class TransportadoraService
             Cep = dto.Cep, Endereco = dto.Endereco, Numero = dto.Numero, Complemento = dto.Complemento, Bairro = dto.Bairro,
             IdCidade = dto.IdCidade, TipoPessoa = dto.TipoPessoa, IdCondicaoPagamento = dto.IdCondicaoPagamento, Ativo = dto.Ativo
         };
+        Validar(t);
+        if (await _repository.CpfCnpjExistsAsync(dto.CpfCnpj))
+            throw new InvalidOperationException("Já existe uma transportadora cadastrada com este CPF/CNPJ.");
         var abriuConexao = _db.State == ConnectionState.Closed;
         if (abriuConexao) _db.Open();
         try
@@ -76,6 +77,7 @@ public class TransportadoraService
         t.Contato2 = dto.Contato2; t.Celular = dto.Celular; t.Email = dto.Email;
         t.Cep = dto.Cep; t.Endereco = dto.Endereco; t.Numero = dto.Numero; t.Complemento = dto.Complemento; t.Bairro = dto.Bairro;
         t.IdCidade = dto.IdCidade; t.TipoPessoa = dto.TipoPessoa; t.IdCondicaoPagamento = dto.IdCondicaoPagamento; t.Ativo = dto.Ativo;
+        Validar(t);
 
         if (dto.Veiculos.Count == 0 && dto.VeiculosRemover.Count == 0)
             return await _repository.UpdateAsync(t);
@@ -118,6 +120,14 @@ public class TransportadoraService
     {
         if (await _repository.PossuiVinculosAtivosAsync(id))
             throw new InvalidOperationException("Não é possível excluir ou inativar esta transportadora: existem veículos, fornecedores ou notas ativas vinculados.");
+    }
+
+    private static void Validar(Transportadora transportadora)
+    {
+        ValidacaoPessoa.ValidarDocumento(transportadora, transportadora.TipoPessoa == "PF", validarIe: true);
+        ValidacaoPessoa.ValidarContatoEndereco(transportadora);
+        if (transportadora.IdCondicaoPagamento is null or <= 0)
+            throw new ArgumentException("Condição de pagamento é obrigatória.");
     }
 }
 

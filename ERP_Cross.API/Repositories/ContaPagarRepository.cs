@@ -28,11 +28,11 @@ public class ContaPagarRepository
     public async Task<IEnumerable<ContaPagar>> GetAllAsync()
         => await _db.QueryAsync<ContaPagar>($"SELECT {SelectColumns} {FromJoin}");
 
-    public async Task<ContaPagar?> GetByIdAsync(long id)
-        => await _db.QueryFirstOrDefaultAsync<ContaPagar>($"SELECT {SelectColumns} {FromJoin} WHERE cp.Id = @Id", new { Id = id });
+    public async Task<ContaPagar?> GetByIdAsync(long id, IDbTransaction? transaction = null)
+        => await _db.QueryFirstOrDefaultAsync<ContaPagar>($"SELECT {SelectColumns} {FromJoin} WHERE cp.Id = @Id" + (transaction != null ? " FOR UPDATE" : ""), new { Id = id }, transaction);
 
     public async Task<ContaPagar?> GetByNotaCompraIdAsync(long notaCompraId, IDbTransaction? transaction = null)
-        => await _db.QueryFirstOrDefaultAsync<ContaPagar>($"SELECT {SelectColumns} {FromJoin} WHERE cp.NotaCompraId = @NotaCompraId", new { NotaCompraId = notaCompraId }, transaction);
+        => await _db.QueryFirstOrDefaultAsync<ContaPagar>($"SELECT {SelectColumns} {FromJoin} WHERE cp.NotaCompraId = @NotaCompraId" + (transaction != null ? " FOR UPDATE" : ""), new { NotaCompraId = notaCompraId }, transaction);
 
     public async Task<bool> CancelarDaNotaSemPagamentosAsync(long notaCompraId, IDbTransaction transaction)
     {

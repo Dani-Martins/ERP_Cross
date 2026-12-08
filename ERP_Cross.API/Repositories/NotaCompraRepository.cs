@@ -25,6 +25,11 @@ public class NotaCompraRepository
     public async Task<IEnumerable<NotaCompra>> GetAllAsync()
         => await _db.QueryAsync<NotaCompra>($"SELECT {SelectColumns} {FromJoin}");
 
+    public async Task<IEnumerable<NotaCompra>> GetAbertasPorCondicaoAsync(int condicaoId, IDbTransaction transaction)
+        => await _db.QueryAsync<NotaCompra>(
+            $"SELECT {SelectColumns} {FromJoin} WHERE nc.CondicaoPagamentoId=@CondicaoId AND nc.Ativo=1 AND UPPER(COALESCE(nc.Status, 'ABERTA'))='ABERTA' ORDER BY nc.Id FOR UPDATE",
+            new { CondicaoId = condicaoId }, transaction);
+
     public async Task<NotaCompra?> GetByIdAsync(long id, IDbTransaction? transaction = null)
         => await _db.QueryFirstOrDefaultAsync<NotaCompra>($"SELECT {SelectColumns} {FromJoin} WHERE nc.Id = @Id" + (transaction != null ? " FOR UPDATE" : ""), new { Id = id }, transaction);
 

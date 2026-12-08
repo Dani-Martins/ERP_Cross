@@ -1,5 +1,6 @@
 ﻿#nullable enable
 using ERP_Cross.API.Entities;
+using ERP_Cross.API.Errors;
 using ERP_Cross.API.Models;
 using ERP_Cross.API.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +19,10 @@ public class ContaReceberController(ContaReceberService service) : ControllerBas
 
     [HttpPost("sincronizar-notas-venda")]
     public async Task<IActionResult> SincronizarNotasVenda()
-        => Ok(new { parcelasCriadas = await _service.SincronizarNotasDeVendaAsync() });
+    {
+        var resultado = await _service.SincronizarNotasDeVendaAsync();
+        return Ok(new { resultado.ParcelasCriadas, resultado.NotasPendentes });
+    }
 
     [HttpGet("proximo-numero")]
     public async Task<ActionResult<long>> GetProximoNumero()
@@ -34,8 +38,12 @@ public class ContaReceberController(ContaReceberService service) : ControllerBas
     [HttpPost]
     public async Task<ActionResult<ContaReceberView>> Create(CreateContaReceberDto dto)
     {
-        var item = await _service.CreateAsync(dto);
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        try
+        {
+            var item = await _service.CreateAsync(dto);
+            return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpPost("parcelas")]
@@ -63,6 +71,10 @@ public class ContaReceberController(ContaReceberService service) : ControllerBas
         {
             return Conflict(new { message = ex.Message });
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPost("baixa-lote")]
@@ -74,14 +86,22 @@ public class ContaReceberController(ContaReceberService service) : ControllerBas
 
     [HttpPost("{id:long}/receber")]
     public async Task<IActionResult> RegistrarRecebimento(long id, RegistrarRecebimentoDto dto)
-        => await _service.RegistrarRecebimentoAsync(id, dto.DataRecebimento) ? NoContent() : BadRequest();
+    {
+        try { return await _service.RegistrarRecebimentoAsync(id, dto.DataRecebimento, dto.ValorEsperado) ? NoContent() : BadRequest(); }
+        catch (ValorParcelaAlteradoException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    [HttpGet("{id:long}/valor-recebimento")]
+    public async Task<IActionResult> GetValorRecebimento(long id, [FromQuery] DateTime? dataRecebimento)
+    {
+        if (!dataRecebimento.HasValue) return BadRequest(new { message = "Informe a data de recebimento." });
+        var valor = await _service.GetValorRecebimentoAsync(id, dataRecebimento.Value);
+        return valor.HasValue ? Ok(new { valor = valor.Value }) : BadRequest(new { message = "Parcela não encontrada ou já encerrada." });
+    }
 
     [HttpPut("{id:long}")]
-    public async Task<IActionResult> Update(long id, UpdateContaReceberDto dto)
-    {
-        try { return await _service.UpdateAsync(id, dto) ? NoContent() : NotFound(); }
-        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
-    }
+    public IActionResult Update(long id, UpdateContaReceberDto dto)
+        => Conflict(new { message = "Não é permitido alterar contas a receber." });
 
     [HttpDelete("{id:long}")]
     public async Task<IActionResult> Delete(long id)

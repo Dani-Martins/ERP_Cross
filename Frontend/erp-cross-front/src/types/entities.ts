@@ -346,6 +346,7 @@ export interface CondicaoPagamentoCreate {
   multa: number;
   desconto: number;
   ativo: boolean;
+  parcelas: { id?: number; numero: number; dias: number; percentual: number; formaPagamentoId: number }[];
 }
 export type CondicaoPagamentoUpdate = CondicaoPagamentoCreate;
 
@@ -378,10 +379,12 @@ export interface ContaReceberView {
   modelo: string | null;
   serie: string | null;
   matriculaId: number | null;
+  notaVendaId: number | null;
   clienteId: number;
   nomeCliente?: string;
   numParcela: number;
   valorParcela: number;
+  valorNoPrazo?: number | null;
   dataEmissao: string;
   dataVencimento: string;
   dataRecebimento?: string;
@@ -514,6 +517,7 @@ export interface ContaPagarParcela {
   numParcela: number;
   dataVencimento: string;
   valorParcela: number;
+  valorNoPrazo?: number | null;
   pago: boolean;
   dataPagamento?: string;
   valorPago?: number;
